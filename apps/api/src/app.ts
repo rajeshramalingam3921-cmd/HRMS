@@ -1,0 +1,79 @@
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import type { AppConfig } from './config.js';
+import type { DB } from './db/index.js';
+import { authPlugin } from './auth/plugin.js';
+import { AppError } from './lib/errors.js';
+import { auditRoutes } from './routes/audit.js';
+import { authRoutes } from './routes/auth.js';
+import { dashboardRoutes } from './routes/dashboard.js';
+import { employeeRoutes } from './routes/employees.js';
+import { healthRoutes } from './routes/health.js';
+import { orgRoutes } from './routes/org.js';
+import { searchRoutes } from './routes/search.js';
+
+const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
+  employees_company_id_employee_code_key: ['employeeCode', 'This employee ID is already in use'],
+  employees_company_work_email_uq: ['workEmail', 'This work email is already in use'],
+  branches_company_id_code_key: ['code', 'This branch code is already in use'],
+  departments_company_id_code_key: ['code', 'This department code is already in use'],
+  designations_company_id_title_key: ['title', 'This designation already exists'],
+};
+
+export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<FastifyInstance> {
+  const { config, db } = opts;
+  const app = Fastify({
+    trustProxy: config.TRUST_PROXY,
+    bodyLimit: 256 * 1024,
+    logger: config.NODE_ENV === 'test' ? false : {
+      level: config.NODE_ENV === 'production' ? 'info' : 'debug',
+      // Never log credentials or session material.
+      redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]', 'res.headers["set-cookie"]'],
+    },
+  });
+
+  app.decorate('db', db);
+  app.decorate('config', config);
+
+  await app.register(helmet, {
+    contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+  });
+  await app.register(cookie);
+  await app.register(rateLimit, { global: true, max: 300, timeWindow: '1 minute' });
+  await app.register(authPlugin);
+
+  app.setErrorHandler((err: FastifyError & { code?: string; constraint?: string }, req, reply) => {
+    if (err instanceof AppError) {
+      return reply.code(err.statusCode).send({ error: { code: err.code, message: err.message, fields: err.fields } });
+    }
+    if (err.statusCode === 429) {
+      return reply.code(429).send({ error: { code: 'RATE_LIMITED', message: 'Too many requests. Please wait and try again.' } });
+    }
+    // PostgreSQL constraint errors → safe, user-facing messages.
+    if (err.code === '23505') {
+      const mapped = err.constraint ? PG_CONSTRAINT_FIELDS[err.constraint] : undefined;
+      return reply.code(409).send({ error: { code: 'CONFLICT', message: mapped?.[1] ?? 'A record with these details already exists.',
+        fields: mapped ? { [mapped[0]]: mapped[1] } : undefined } });
+    }
+    if (err.code === '23503') return reply.code(400).send({ error: { code: 'BAD_REFERENCE', message: 'A referenced record does not exist.' } });
+    if (err.code === '23514') return reply.code(400).send({ error: { code: 'CONSTRAINT', message: 'The data violates a business rule.' } });
+    if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
+      return reply.code(err.statusCode).send({ error: { code: 'BAD_REQUEST', message: err.message } });
+    }
+    req.log.error(err);
+    return reply.code(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong. Please try again.' } });
+  });
+
+  app.setNotFoundHandler((_req, reply) => reply.code(404).send({ error: { code: 'NOT_FOUND', message: 'Not found' } }));
+
+  await app.register(healthRoutes);
+  await app.register(authRoutes);
+  await app.register(orgRoutes);
+  await app.register(employeeRoutes);
+  await app.register(dashboardRoutes);
+  await app.register(auditRoutes);
+  await app.register(searchRoutes);
+  return app;
+}

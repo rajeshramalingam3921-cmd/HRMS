@@ -1,0 +1,33 @@
+{
+  "name": "nuvyentra-peopleos",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "NUVYENTRA PeopleOS — Enterprise HRMS & AI Workforce Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @peopleos/api",
+    "dev:web": "npm run dev -w @peopleos/web",
+    "db:migrate": "npm run db:migrate -w @peopleos/api",
+    "db:rollback": "npm run db:rollback -w @peopleos/api",
+    "db:seed-demo": "npm run db:seed-demo -w @peopleos/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.75.0"
+  }
+}

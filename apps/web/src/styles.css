@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * NUVYENTRA PeopleOS design tokens.
+ * Semantic CSS variables swap per theme; Tailwind utilities reference them.
+ */
+:root {
+  --pos-bg: #f2f5f9;
+  --pos-surface: #ffffff;
+  --pos-surface-2: #f7f9fc;
+  --pos-border: #dce3ec;
+  --pos-border-strong: #c3cedc;
+  --pos-text: #172033;
+  --pos-text-muted: #556178;
+  --pos-navy: #111f38;
+  --pos-silver: #d8e1ed;
+  --pos-primary: #111f38;
+  --pos-primary-hover: #1d3157;
+  --pos-on-primary: #ffffff;
+  --pos-accent-soft: #e8eef6;
+  --pos-success: #167d69;
+  --pos-success-soft: #e3f3ef;
+  --pos-danger: #c83d4d;
+  --pos-danger-soft: #fbe9eb;
+  --pos-warning: #9a5b0b;
+  --pos-warning-soft: #fdf1df;
+  --pos-focus: #2f6fd6;
+  --pos-sidebar: #111f38;
+  --pos-sidebar-text: #c9d4e3;
+  --pos-sidebar-active: #1f3358;
+  --series-1: #257de0;
+  --series-2: #f47230;
+  color-scheme: light;
+}
+.dark {
+  --pos-bg: #0b1220;
+  --pos-surface: #121b2d;
+  --pos-surface-2: #172238;
+  --pos-border: #26334d;
+  --pos-border-strong: #34446a;
+  --pos-text: #e6ecf5;
+  --pos-text-muted: #9aa7bd;
+  --pos-primary: #d8e1ed;
+  --pos-primary-hover: #c3d0e2;
+  --pos-on-primary: #111f38;
+  --pos-accent-soft: #1b2944;
+  --pos-success: #3fb89e;
+  --pos-success-soft: #12302b;
+  --pos-danger: #ec6f7d;
+  --pos-danger-soft: #3a1a20;
+  --pos-warning: #e2a24a;
+  --pos-warning-soft: #33250f;
+  --pos-focus: #7aa7f0;
+  --pos-sidebar: #0d1628;
+  --pos-sidebar-text: #aebbd0;
+  --pos-sidebar-active: #1b2944;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-bg: var(--pos-bg);
+  --color-surface: var(--pos-surface);
+  --color-surface-2: var(--pos-surface-2);
+  --color-line: var(--pos-border);
+  --color-line-strong: var(--pos-border-strong);
+  --color-ink: var(--pos-text);
+  --color-muted: var(--pos-text-muted);
+  --color-navy: var(--pos-navy);
+  --color-silver: var(--pos-silver);
+  --color-primary: var(--pos-primary);
+  --color-primary-hover: var(--pos-primary-hover);
+  --color-on-primary: var(--pos-on-primary);
+  --color-accent-soft: var(--pos-accent-soft);
+  --color-success: var(--pos-success);
+  --color-success-soft: var(--pos-success-soft);
+  --color-danger: var(--pos-danger);
+  --color-danger-soft: var(--pos-danger-soft);
+  --color-warning: var(--pos-warning);
+  --color-warning-soft: var(--pos-warning-soft);
+  --color-focus: var(--pos-focus);
+  --color-sidebar: var(--pos-sidebar);
+  --color-sidebar-text: var(--pos-sidebar-text);
+  --color-sidebar-active: var(--pos-sidebar-active);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --radius-card: 10px;
+  --radius-control: 7px;
+  --shadow-card: 0 1px 2px rgb(17 31 56 / 0.05), 0 1px 1px rgb(17 31 56 / 0.03);
+  --shadow-pop: 0 10px 30px -8px rgb(17 31 56 / 0.25), 0 2px 6px rgb(17 31 56 / 0.08);
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid var(--pos-focus);
+    outline-offset: 2px;
+  }
+  ::selection { background: var(--pos-silver); color: var(--pos-navy); }
+}
+
+@layer components {
+  .skeleton {
+    @apply rounded bg-line/60;
+    animation: pos-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes pos-pulse { 50% { opacity: 0.5; } }
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton { animation: none; }
+  }
+}

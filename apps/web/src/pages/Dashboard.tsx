@@ -1,0 +1,212 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import {
+  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, RefreshCw, Table2, UserMinus, UserPlus, Users, Wallet, type LucideIcon,
+} from 'lucide-react';
+import { EMPLOYMENT_TYPE_LABELS, type DashboardSummary } from '@peopleos/shared';
+import { api } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { formatDateTime, formatNumber, monthLabel } from '../lib/format';
+import { Button } from '../components/ui/Button';
+import { Card, CardHeader } from '../components/ui/Card';
+import { Alert, EmptyState, Skeleton } from '../components/ui/Feedback';
+import { PageHeader } from '../components/ui/PageHeader';
+
+const SCOPE_TEXT: Record<string, string> = {
+  company: 'Company-wide figures',
+  department: 'Figures for your department',
+  team: 'Figures for your team',
+  self: 'Your record',
+};
+
+function Stat({ label, value, sub, icon: Icon, to }: { label: string; value: number; sub?: string; icon: LucideIcon; to?: string }) {
+  const body = (
+    <div className="flex items-start justify-between gap-3 p-4">
+      <div>
+        <p className="text-[13px] font-medium text-muted">{label}</p>
+        <p className="mt-1.5 text-[26px] font-semibold leading-none tracking-tight tabular-nums text-ink">{formatNumber(value)}</p>
+        {sub && <p className="mt-2 text-xs text-muted">{sub}</p>}
+      </div>
+      <div className="flex size-9 items-center justify-center rounded-lg bg-accent-soft text-ink/80"><Icon className="size-[18px]" aria-hidden /></div>
+    </div>
+  );
+  return (
+    <Card className={to ? 'transition-colors hover:border-line-strong' : undefined}>
+      {to ? <Link to={to} className="block rounded-[var(--radius-card)]">{body}</Link> : body}
+    </Card>
+  );
+}
+
+function HBar({ rows, label }: { rows: { name: string; count: number; to?: string }[]; label: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.count));
+  if (!rows.length) return <EmptyState icon={Users} title="No employees yet" description="Headcount appears once employee records are added." />;
+  return (
+    <ul className="space-y-2.5 p-4" aria-label={label}>
+      {rows.map((r) => (
+        <li key={r.name} className="grid grid-cols-[minmax(90px,150px)_1fr_auto] items-center gap-3 text-sm">
+          {r.to ? <Link to={r.to} className="truncate text-ink hover:underline">{r.name}</Link> : <span className="truncate text-ink">{r.name}</span>}
+          <div className="h-2.5 rounded-r bg-surface-2" aria-hidden>
+            <div className="h-full rounded-r-[4px] bg-series-1" style={{ width: `${(r.count / max) * 100}%`, minWidth: r.count ? 4 : 0 }} />
+          </div>
+          <span className="w-8 text-right tabular-nums text-muted">{formatNumber(r.count)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Joiners vs exits per month — paired bars, one shared axis, hover tooltip and a table view. */
+function MovementChart({ data }: { data: DashboardSummary['movement'] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [asTable, setAsTable] = useState(false);
+  const max = Math.max(1, ...data.flatMap((d) => [d.joiners, d.exits]));
+  const niceMax = Math.max(2, Math.ceil(max / 2) * 2);
+  const W = 640, H = 200, padL = 28, padB = 22, padT = 8;
+  const plotW = W - padL, plotH = H - padB - padT;
+  const slot = plotW / data.length;
+  const barW = Math.min(14, slot / 3);
+  const y = (v: number) => padT + plotH - (v / niceMax) * plotH;
+  const ticks = [0, niceMax / 2, niceMax];
+
+  return (
+    <Card>
+      <CardHeader
+        title="Joiners and exits by month"
+        description="Last 12 months, from joining and exit dates"
+        actions={<Button size="sm" variant="ghost" icon={<Table2 className="size-4" />} onClick={() => setAsTable((t) => !t)} aria-pressed={asTable}>{asTable ? 'Chart' : 'Table'}</Button>}
+      />
+      <div className="flex items-center gap-4 px-4 pt-3 text-xs text-muted">
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-series-1" aria-hidden />Joiners</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-series-2" aria-hidden />Exits</span>
+      </div>
+      {asTable ? (
+        <div className="overflow-x-auto p-4">
+          <table className="w-full text-sm">
+            <caption className="sr-only">Joiners and exits by month</caption>
+            <thead><tr className="text-left text-xs text-muted"><th className="py-1.5 font-medium">Month</th><th className="py-1.5 text-right font-medium">Joiners</th><th className="py-1.5 text-right font-medium">Exits</th></tr></thead>
+            <tbody>{data.map((d) => (
+              <tr key={d.month} className="border-t border-line"><td className="py-1.5">{d.month}</td><td className="py-1.5 text-right tabular-nums">{d.joiners}</td><td className="py-1.5 text-right tabular-nums">{d.exits}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="relative px-2 pb-3 pt-2">
+          <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Bar chart of monthly joiners and exits. Use the Table button for values.">
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={padL} x2={W} y1={y(t)} y2={y(t)} stroke="var(--pos-border)" strokeWidth={1} />
+                <text x={padL - 6} y={y(t) + 3.5} textAnchor="end" fontSize={10} fill="var(--pos-text-muted)">{t}</text>
+              </g>
+            ))}
+            {data.map((d, i) => {
+              const cx = padL + slot * i + slot / 2;
+              const bar = (v: number, x: number, color: string) => v > 0 && (
+                <path d={`M${x},${y(0)} V${y(v) + 4} q0,-4 4,-4 h${barW - 8} q4,0 4,4 V${y(0)} Z`} fill={color} />
+              );
+              return (
+                <g key={d.month} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
+                  <rect x={cx - slot / 2} y={padT} width={slot} height={plotH} fill={hover === i ? 'var(--pos-accent-soft)' : 'transparent'} />
+                  {bar(d.joiners, cx - barW - 1, 'var(--series-1)')}
+                  {bar(d.exits, cx + 1, 'var(--series-2)')}
+                  <text x={cx} y={H - 6} textAnchor="middle" fontSize={10} fill="var(--pos-text-muted)">{monthLabel(d.month)}</text>
+                </g>
+              );
+            })}
+          </svg>
+          {hover !== null && data[hover] && (
+            <div className="pointer-events-none absolute top-2 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs shadow-[var(--shadow-pop)]"
+              style={{ left: `clamp(8px, ${((padL + slot * hover + slot / 2) / W) * 100}% - 50px, calc(100% - 120px))` }}>
+              <p className="font-medium text-ink">{data[hover].month}</p>
+              <p className="text-muted">Joiners: <span className="tabular-nums text-ink">{data[hover].joiners}</span></p>
+              <p className="text-muted">Exits: <span className="tabular-nums text-ink">{data[hover].exits}</span></p>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+const MODULE_INFO: Record<string, { label: string; icon: LucideIcon; to: string }> = {
+  attendance: { label: 'Attendance', icon: CalendarCheck, to: '/modules/attendance' },
+  leave: { label: 'Leave', icon: CalendarDays, to: '/modules/leave' },
+  payroll: { label: 'Payroll', icon: Wallet, to: '/modules/payroll' },
+  recruitment: { label: 'Recruitment', icon: BriefcaseBusiness, to: '/modules/recruitment' },
+};
+
+export function DashboardPage() {
+  const { me } = useAuth();
+  const { data, isPending, error, refetch, isFetching } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: () => api<DashboardSummary>('/api/dashboard/summary'),
+  });
+
+  return (
+    <>
+      <PageHeader
+        title={`Welcome back, ${me?.user.fullName.split(' ')[0] ?? ''}`}
+        description={data ? `${SCOPE_TEXT[data.scope]} · updated ${formatDateTime(data.asOf)}` : 'Workforce overview'}
+        actions={<Button size="sm" icon={<RefreshCw className="size-4" />} onClick={() => refetch()} loading={isFetching && !isPending}>Refresh</Button>}
+      />
+      {error && <Alert title="Could not load the dashboard">{(error as Error).message}</Alert>}
+      {isPending ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, i) => <Card key={i} className="p-4"><Skeleton className="h-3 w-24" /><Skeleton className="mt-3 h-7 w-16" /></Card>)}
+          <Card className="h-64 p-4 sm:col-span-2"><Skeleton className="h-full" /></Card>
+          <Card className="h-64 p-4 sm:col-span-2"><Skeleton className="h-full" /></Card>
+        </div>
+      ) : data && (
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat label="Current headcount" value={data.headcount.total} icon={Users} to="/employees"
+              sub={`${formatNumber(data.headcount.active)} active · ${formatNumber(data.headcount.probation)} on probation`} />
+            <Stat label="New hires (30 days)" value={data.newHiresLast30Days} icon={UserPlus} to="/employees?sort=dateOfJoining&order=desc" />
+            <Stat label="Upcoming exits (30 days)" value={data.upcomingExits30Days} icon={UserMinus} to="/employees?status=NOTICE_PERIOD"
+              sub={`${formatNumber(data.headcount.noticePeriod)} serving notice`} />
+            <Stat label="Probation ending (30 days)" value={data.probationEnding30Days} icon={CalendarCheck} to="/employees?status=PROBATION"
+              sub={`${formatNumber(data.headcount.inactive)} inactive · ${formatNumber(data.headcount.exited)} exited`} />
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <MovementChart data={data.movement} />
+            <Card>
+              <CardHeader title="Headcount by department" description="Current employees, excluding exits" />
+              <HBar label="Headcount by department" rows={data.byDepartment.map((d) => ({ name: d.name, count: d.count, to: d.id ? `/employees?departmentId=${d.id}` : undefined }))} />
+            </Card>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card>
+              <CardHeader title="By location" />
+              <HBar label="Headcount by location" rows={data.byBranch.map((b) => ({ name: b.name, count: b.count, to: b.id ? `/employees?branchId=${b.id}` : undefined }))} />
+            </Card>
+            <Card>
+              <CardHeader title="By employment type" />
+              <HBar label="Headcount by employment type" rows={data.byEmploymentType.map((t) => ({ name: EMPLOYMENT_TYPE_LABELS[t.type], count: t.count, to: `/employees?employmentType=${t.type}` }))} />
+            </Card>
+            <Card>
+              <CardHeader title="Modules not yet enabled" description="No figures are shown until these modules hold real data" />
+              <ul className="divide-y divide-line">
+                {data.unavailableModules.map((m) => {
+                  const info = MODULE_INFO[m];
+                  if (!info) return null;
+                  return (
+                    <li key={m}>
+                      <Link to={info.to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-surface-2">
+                        <info.icon className="size-4 text-muted" aria-hidden />
+                        <span className="flex-1">{info.label}</span>
+                        <span className="text-xs text-muted">Planned</span>
+                        <ArrowRight className="size-3.5 text-muted" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

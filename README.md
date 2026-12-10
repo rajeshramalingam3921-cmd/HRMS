@@ -1,1 +1,106 @@
-# HRMS
+# NUVYENTRA PeopleOS
+
+**Empowering People. Elevating Business.**
+
+An enterprise HRMS for businesses in India, designed to expand internationally. Phase 1 ships the foundation:
+secure multi-tenant authentication, role-based access control, company structure, Employee 360 records,
+an executive dashboard computed from real data, and an append-only audit trail.
+
+> Status: **Phase 1 (foundation).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> for the audit, the phased roadmap and known limitations.
+
+## What works today
+
+| Area | Capability |
+| --- | --- |
+| Authentication | Email/password sign-in, scrypt password hashing, server-side sessions (hashed tokens, idle + absolute expiry), CSRF tokens, login rate limiting, account lockout, password change that signs out other sessions |
+| Multi-tenancy | Companies as tenants; every query is scoped by the active company; composite foreign keys make cross-tenant references impossible at the database level; super admins can switch companies |
+| RBAC | 10 roles (Super Admin … Auditor) with permissions and data scopes (company / department / team / self) enforced in the API |
+| Field-level security | Personal data (personal contact, DOB, address, emergency contacts) visible only to permitted roles or the employee; viewing another employee's personal data is audited |
+| Organization | Departments (with hierarchy and cycle prevention), locations/branches, designations; deactivate rather than delete |
+| Employee 360 | Directory with search, filters, sorting and pagination; profile; create/edit with validation and optimistic locking; reporting-line cycle prevention; lifecycle timeline |
+| Dashboard | Headcount, new hires, upcoming exits, probation ending, department/location/type breakdowns, 12-month joiners vs exits. All figures computed from the database within the caller's scope. Modules without data are shown as "not enabled" rather than with invented numbers |
+| Audit | Append-only audit log (database trigger blocks UPDATE/DELETE); records field names only, never personal values |
+| UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
+
+Modules listed under "Planned modules" in the sidebar (recruitment, attendance, leave, payroll, …) open a page
+that says they are not enabled yet. They show no data.
+
+## Stack
+
+- **Monorepo** with npm workspaces: `packages/shared` (Zod schemas, RBAC catalogue, API types), `apps/api`, `apps/web`
+- **API:** Node.js 20+, TypeScript, Fastify 5, Kysely (typed SQL), PostgreSQL 16, Zod validation
+- **Web:** React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router, Lucide icons, self-hosted Inter
+- **Tests:** Vitest integration tests against a real PostgreSQL database
+
+## Getting started
+
+Prerequisites: Node.js 20+ and PostgreSQL 16.
+
+```bash
+npm install
+
+# Create databases (adjust the user/password to your environment)
+createdb peopleos_dev
+createdb peopleos_test
+
+# Configure the API
+cp apps/api/.env.example apps/api/.env   # then set DATABASE_URL
+
+npm run db:migrate
+
+# Optional, development only: labelled sample data
+# (requires ALLOW_DEMO_SEED=true in apps/api/.env; set DEMO_PASSWORD or one is generated and printed once)
+npm run db:seed-demo
+
+npm run dev:api   # http://127.0.0.1:4000
+npm run dev:web   # http://localhost:5173 (proxies /api to the API)
+```
+
+Demo users (only after seeding): `superadmin@`, `admin@`, `hr.admin@`, `hr.exec@`, `payroll@`, `eng.manager@`,
+`team.lead@`, `employee@`, `recruiter@`, `auditor@` — all at `demo.peopleos.local`. The demo company is flagged
+`is_demo` and the UI shows a "Demo data" banner.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run lint` | ESLint across the monorepo |
+| `npm run typecheck` | TypeScript in every workspace |
+| `npm test` | API integration tests (needs `peopleos_test`; override with `TEST_DATABASE_URL`). The test setup **drops and recreates the schema**, and refuses to run unless the database name ends in `_test` |
+| `npm run build` | Production builds (API bundle via tsup, web via Vite) |
+| `npm run db:migrate` / `npm run db:rollback` | Apply all pending migrations / roll back the latest one (production rollback requires `CONFIRM_ROLLBACK=yes`) |
+
+## Environment variables (API)
+
+See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; keep real values in a secret manager.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | — (required) | PostgreSQL connection string |
+| `NODE_ENV` | `development` | `production` enables secure cookies and stricter logging |
+| `PORT` / `HOST` | `4000` / `127.0.0.1` | Listen address |
+| `SESSION_TTL_HOURS` | `12` | Absolute session lifetime |
+| `SESSION_IDLE_MINUTES` | `60` | Idle timeout |
+| `TRUST_PROXY` | `false` | Set `true` only behind a trusted reverse proxy (affects client IP for rate limits and audit) |
+| `LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Login attempts per IP per minute |
+| `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | `5` / `15` | Account lockout policy |
+| `ALLOW_DEMO_SEED` | `false` | Must be `true` to run the demo seed (never in production) |
+| `DEMO_PASSWORD` | — | Optional password for demo users |
+
+## Deployment notes
+
+- Serve the web build (`apps/web/dist`) and the API under the **same origin** behind a reverse proxy that routes
+  `/api/*` to the API. Session cookies are `HttpOnly`, `SameSite=Strict`, and `Secure` in production.
+- Terminate TLS at the proxy; set `TRUST_PROXY=true` there.
+- Run `npm run db:migrate` (or `node apps/api/dist/db/migrate.js up`) as a release step **after a verified backup**.
+- Health check: `GET /api/health` returns 503 when the database is unreachable.
+
+## Repository layout
+
+```
+apps/api      Fastify API: auth, RBAC, routes, migrations, tests
+apps/web      React SPA: design system, layout, pages
+packages/shared  Zod schemas, roles/permissions, API contract types
+docs/         Audit report, roadmap, design system
+```
