@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ROLES } from './rbac.js';
 
 export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT'] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -157,4 +158,30 @@ export type EmployeeListQuery = z.infer<typeof employeeListQuerySchema>;
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+const strongPassword = z
+  .string()
+  .min(12, 'At least 12 characters')
+  .max(256)
+  .refine((v) => /[a-z]/.test(v) && /[A-Z]/.test(v) && /\d/.test(v), 'Use upper and lower case letters and a number');
+
+export const mfaVerifySchema = z.object({
+  challengeToken: z.string().min(20).max(200),
+  code: z.string().trim().min(6).max(20),
+});
+export const mfaCodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+export const mfaDisableSchema = z.object({ password: z.string().min(1).max(256), code: z.string().trim().min(6).max(20) });
+export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), newPassword: strongPassword });
+
+export const userCreateSchema = z.object({
+  email: z.email().max(254),
+  fullName: trimmed(120),
+  role: z.enum(ROLES).refine((r) => r !== 'SUPER_ADMIN', 'Super Administrator cannot be assigned here'),
+  employeeId: optionalUuid,
+});
+export const userUpdateSchema = z.object({
+  role: z.enum(ROLES).refine((r) => r !== 'SUPER_ADMIN', 'Super Administrator cannot be assigned here').optional(),
+  membershipStatus: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
+  employeeId: optionalUuid,
 });

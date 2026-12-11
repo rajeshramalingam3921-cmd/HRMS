@@ -13,6 +13,8 @@ import { EmployeeDetailPage } from './pages/EmployeeDetail';
 import { EmployeeFormPage } from './pages/EmployeeForm';
 import { EmployeesPage } from './pages/Employees';
 import { LoginPage } from './pages/Login';
+import { ResetPasswordPage } from './pages/ResetPassword';
+import { UsersPage } from './pages/Users';
 import { OrganizationPage } from './pages/Organization';
 import { NotFoundPage, PlannedModulePage } from './pages/Planned';
 
@@ -43,6 +45,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<RequireAuth><AppShell /></RequireAuth>}>
         <Route index element={<Home />} />
         <Route path="employees" element={<Gate permission="employee.read"><EmployeesPage /></Gate>} />
@@ -52,6 +55,7 @@ export function App() {
         <Route path="organization" element={<Gate permission="org.read"><OrganizationPage /></Gate>} />
         <Route path="audit" element={<Gate permission="audit.read"><AuditLogPage /></Gate>} />
         <Route path="account" element={<AccountPage />} />
+        <Route path="users" element={<Gate permission="user.manage"><UsersPage /></Gate>} />
         <Route path="modules/:module" element={<PlannedModulePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

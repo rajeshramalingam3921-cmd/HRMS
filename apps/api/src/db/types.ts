@@ -65,6 +65,10 @@ export interface UsersTable {
   failed_login_count: Generated<number>;
   locked_until: NullableTimestamp;
   mfa_enabled: Generated<boolean>;
+  mfa_secret_enc: string | null;
+  mfa_pending_secret_enc: string | null;
+  mfa_last_step: number | null;
+  mfa_recovery_hashes: Generated<string[]>;
   last_login_at: NullableTimestamp;
   password_changed_at: Generated<Date>;
   created_at: Generated<Date>;
@@ -76,6 +80,7 @@ export interface CompanyMembershipsTable {
   user_id: string;
   company_id: string;
   role: Role;
+  status: Generated<'ACTIVE' | 'SUSPENDED'>;
   created_at: Generated<Date>;
 }
 
@@ -163,6 +168,39 @@ export interface AuditLogsTable {
   created_at: Generated<Date>;
 }
 
+export interface LoginChallengesTable {
+  id: Generated<string>;
+  token_hash: string;
+  user_id: string;
+  attempts: Generated<number>;
+  expires_at: Timestamp;
+  used_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+
+export interface PasswordResetTokensTable {
+  id: Generated<string>;
+  token_hash: string;
+  user_id: string;
+  created_by: string | null;
+  purpose: 'INVITE' | 'RESET';
+  expires_at: Timestamp;
+  used_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+
+export interface NotificationsTable {
+  id: Generated<string>;
+  company_id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read_at: NullableTimestamp;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -175,6 +213,9 @@ export interface Database {
   emergency_contacts: EmergencyContactsTable;
   employment_events: EmploymentEventsTable;
   audit_logs: AuditLogsTable;
+  login_challenges: LoginChallengesTable;
+  password_reset_tokens: PasswordResetTokensTable;
+  notifications: NotificationsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

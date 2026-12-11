@@ -13,6 +13,9 @@ import { employeeRoutes } from './routes/employees.js';
 import { healthRoutes } from './routes/health.js';
 import { orgRoutes } from './routes/org.js';
 import { searchRoutes } from './routes/search.js';
+import { userRoutes } from './routes/users.js';
+import { notificationRoutes } from './routes/notifications.js';
+import { Encryptor } from './lib/crypto.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   employees_company_id_employee_code_key: ['employeeCode', 'This employee ID is already in use'],
@@ -36,6 +39,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
 
   app.decorate('db', db);
   app.decorate('config', config);
+  app.decorate('encryptor', new Encryptor(config.DATA_ENCRYPTION_KEY));
 
   await app.register(helmet, {
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
@@ -75,5 +79,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   await app.register(dashboardRoutes);
   await app.register(auditRoutes);
   await app.register(searchRoutes);
+  await app.register(userRoutes);
+  await app.register(notificationRoutes);
   return app;
 }

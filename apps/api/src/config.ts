@@ -14,6 +14,10 @@ const envSchema = z.object({
   LOGIN_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10000).default(10),
   LOGIN_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(20).default(5),
   LOGIN_LOCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  /** 32 random bytes, base64. Encrypts secrets at rest (e.g. MFA seeds). Generate: openssl rand -base64 32 */
+  DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
+  /** Public origin of the web app, used to build invite and reset links. */
+  APP_BASE_URL: z.string().url().default('http://localhost:5173'),
   ALLOW_DEMO_SEED: z
     .enum(['true', 'false'])
     .default('false')

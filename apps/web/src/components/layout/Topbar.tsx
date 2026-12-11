@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Bell, Building2, Check, ChevronDown, KeyRound, LogOut, Menu, Moon, Sun } from 'lucide-react';
+import { Building2, Check, ChevronDown, KeyRound, LogOut, Menu, Moon, Sun } from 'lucide-react';
 import { ROLE_LABELS } from '@peopleos/shared';
 import { useAuth } from '../../lib/auth';
 import { initials } from '../../lib/format';
@@ -7,6 +7,7 @@ import { useTheme } from '../../lib/theme';
 import { IconButton } from '../ui/Button';
 import { useToast } from '../ui/Toast';
 import { GlobalSearch } from './GlobalSearch';
+import { NotificationsMenu } from './Notifications';
 import { MenuItem, Popover } from './Menu';
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
@@ -54,19 +55,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         <IconButton label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggle}>
           {dark ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
         </IconButton>
-        <Popover label="Notifications" width="w-80" trigger={(p) => (
-          <IconButton label="Notifications" {...p}><Bell className="size-[18px]" /></IconButton>
-        )}>
-          {() => (
-            <div>
-              <p className="border-b border-line px-4 py-2.5 text-sm font-semibold">Notifications</p>
-              <div className="px-4 py-6 text-center">
-                <p className="text-sm text-ink">You're all caught up</p>
-                <p className="mt-1 text-xs text-muted">Approval and request notifications will appear here once the leave and attendance modules are enabled.</p>
-              </div>
-            </div>
-          )}
-        </Popover>
+        <NotificationsMenu />
         <Popover label="Account menu" width="w-64" trigger={(p) => (
           <button type="button" {...p} aria-label="Account menu" className="ml-1 flex items-center gap-2 rounded-[var(--radius-control)] p-1 pr-2 hover:bg-accent-soft">
             <span className="flex size-7 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary" aria-hidden>{initials(me.user.fullName)}</span>

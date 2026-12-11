@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import type { MeResponse } from '@peopleos/shared';
+import type { MeResponse, MfaChallengeResponse } from '@peopleos/shared';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button } from '../components/ui/Button';
@@ -15,6 +15,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const from = (location.state as { from?: string } | null)?.from ?? '/';
 
   if (me) return <Navigate to={from} replace />;
@@ -24,12 +26,23 @@ export function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const next = await api<MeResponse>('/api/auth/login', { method: 'POST', body: { email, password } });
-      setMe(next);
+      if (challenge) {
+        const next = await api<MeResponse>('/api/auth/mfa/verify', { method: 'POST', body: { challengeToken: challenge, code } });
+        setMe(next);
+        navigate(from, { replace: true });
+        return;
+      }
+      const res = await api<MeResponse | MfaChallengeResponse>('/api/auth/login', { method: 'POST', body: { email, password } });
+      if ('mfaRequired' in res) {
+        setChallenge(res.challengeToken);
+        setPassword('');
+        return;
+      }
+      setMe(res);
       navigate(from, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sign-in failed. Please try again.');
-      setPassword('');
+      if (challenge) setCode(''); else setPassword('');
     } finally {
       setLoading(false);
     }
@@ -59,20 +72,29 @@ export function LoginPage() {
           <div className="mb-8 lg:hidden">
             <p className="text-sm font-semibold tracking-[0.12em] text-navy dark:text-silver">NUVYENTRA PeopleOS</p>
           </div>
-          <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-          <p className="mt-1 text-sm text-muted">Use your work email and password.</p>
+          <h2 className="text-2xl font-semibold tracking-tight">{challenge ? 'Two-factor verification' : 'Sign in'}</h2>
+          <p className="mt-1 text-sm text-muted">{challenge ? 'Enter the 6-digit code from your authenticator app, or a recovery code.' : 'Use your work email and password.'}</p>
           <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
             {error && <Alert>{error}</Alert>}
-            <Field label="Work email" required>
-              {(p) => <Input {...p} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
-            </Field>
-            <Field label="Password" required>
-              {(p) => <Input {...p} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
-            </Field>
-            <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={!email || !password}>Sign in</Button>
+            {challenge ? (
+              <Field label="Verification code" required>
+                {(p) => <Input {...p} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} autoFocus maxLength={20} />}
+              </Field>
+            ) : (
+              <>
+                <Field label="Work email" required>
+                  {(p) => <Input {...p} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
+                </Field>
+                <Field label="Password" required>
+                  {(p) => <Input {...p} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />}
+                </Field>
+              </>
+            )}
+            <Button type="submit" variant="primary" className="w-full" loading={loading} disabled={challenge ? code.length < 6 : !email || !password}>{challenge ? 'Verify' : 'Sign in'}</Button>
+            {challenge && <Button className="w-full" variant="ghost" onClick={() => { setChallenge(null); setCode(''); setError(null); }}>Use a different account</Button>}
           </form>
           <p className="mt-6 text-xs leading-relaxed text-muted">
-            Forgot your password? Contact your HR administrator to reset it. Self-service recovery will arrive with email delivery support.
+            Forgot your password? Ask your company administrator for a reset link. PeopleOS does not send email yet.
           </p>
         </div>
       </div>

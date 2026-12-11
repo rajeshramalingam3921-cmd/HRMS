@@ -44,8 +44,45 @@ export const PERMISSIONS = [
   'employee.sensitive.update',
   'audit.read',
   'user.manage',
+  // Leave
+  'leave.self', // apply for own leave, view own balances
+  'leave.read', // view leave records within data scope (read-only)
+  'leave.approve', // approve/reject requests within data scope
+  'leave.manage', // configure leave types, holidays, adjust balances
+  // Attendance
+  'attendance.self',
+  'attendance.read',
+  'attendance.approve',
+  'attendance.manage',
+  // Compensation & payroll
+  'compensation.read',
+  'compensation.manage',
+  'payroll.read',
+  'payroll.run', // create and calculate payroll runs
+  'payroll.approve', // approve and lock payroll runs (separate from payroll.run)
+  'payslip.self',
+  // Talent
+  'recruitment.read',
+  'recruitment.manage',
+  'recruitment.interview',
+  'lifecycle.manage', // onboarding and offboarding checklists
+  'performance.self',
+  'performance.review', // manager reviews within data scope
+  'performance.manage',
+  // Service
+  'helpdesk.raise',
+  'helpdesk.manage',
+  'announcement.manage',
+  'policy.manage',
+  'report.export',
+  'ai.use',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
+
+export const PERMISSION_LABELS: Partial<Record<Permission, string>> = {
+  'payroll.approve': 'Approve and lock payroll',
+  'employee.sensitive.read': 'View personal details',
+};
 
 /**
  * Data scope for employee records.
@@ -62,49 +99,55 @@ export interface RoleDefinition {
 }
 
 const ALL: readonly Permission[] = PERMISSIONS;
+const SELF_SERVICE: Permission[] = ['org.read', 'employee.read', 'leave.self', 'attendance.self', 'payslip.self', 'performance.self', 'helpdesk.raise', 'ai.use'];
+const MANAGER: Permission[] = [...SELF_SERVICE, 'dashboard.read', 'leave.read', 'leave.approve', 'attendance.read', 'attendance.approve', 'performance.review', 'recruitment.interview'];
 
 export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
   SUPER_ADMIN: { permissions: ALL, employeeScope: 'company' },
   COMPANY_ADMIN: { permissions: ALL, employeeScope: 'company' },
   HR_ADMIN: {
     permissions: [
-      'dashboard.read', 'org.read', 'org.manage', 'employee.read', 'employee.create',
-      'employee.update', 'employee.sensitive.read', 'employee.sensitive.update', 'audit.read',
+      ...SELF_SERVICE, 'dashboard.read', 'org.manage', 'employee.create', 'employee.update', 'employee.sensitive.read',
+      'employee.sensitive.update', 'audit.read', 'leave.read', 'leave.approve', 'leave.manage', 'attendance.read',
+      'attendance.approve', 'attendance.manage', 'compensation.read', 'payroll.read', 'recruitment.read',
+      'recruitment.manage', 'recruitment.interview', 'lifecycle.manage', 'performance.review', 'performance.manage',
+      'helpdesk.manage', 'announcement.manage', 'policy.manage', 'report.export',
     ],
     employeeScope: 'company',
   },
   HR_EXECUTIVE: {
     permissions: [
-      'dashboard.read', 'org.read', 'employee.read', 'employee.create', 'employee.update',
-      'employee.sensitive.read',
+      ...SELF_SERVICE, 'dashboard.read', 'employee.create', 'employee.update', 'employee.sensitive.read',
+      'leave.read', 'leave.approve', 'leave.manage', 'attendance.read', 'attendance.approve', 'attendance.manage',
+      'recruitment.read', 'recruitment.manage', 'recruitment.interview', 'lifecycle.manage', 'helpdesk.manage',
     ],
     employeeScope: 'company',
   },
   PAYROLL_MANAGER: {
-    permissions: ['dashboard.read', 'org.read', 'employee.read'],
+    permissions: [
+      ...SELF_SERVICE, 'dashboard.read', 'leave.read', 'attendance.read', 'compensation.read', 'compensation.manage',
+      'payroll.read', 'payroll.run', 'report.export',
+    ],
     employeeScope: 'company',
   },
-  DEPARTMENT_MANAGER: {
-    permissions: ['dashboard.read', 'org.read', 'employee.read'],
-    employeeScope: 'department',
-  },
-  TEAM_LEADER: {
-    permissions: ['dashboard.read', 'org.read', 'employee.read'],
-    employeeScope: 'team',
-  },
-  EMPLOYEE: {
-    permissions: ['org.read', 'employee.read'],
-    employeeScope: 'self',
-  },
+  DEPARTMENT_MANAGER: { permissions: MANAGER, employeeScope: 'department' },
+  TEAM_LEADER: { permissions: MANAGER, employeeScope: 'team' },
+  EMPLOYEE: { permissions: SELF_SERVICE, employeeScope: 'self' },
   RECRUITER: {
-    permissions: ['org.read', 'employee.read'],
+    permissions: [...SELF_SERVICE, 'recruitment.read', 'recruitment.manage', 'recruitment.interview'],
     employeeScope: 'self',
   },
   AUDITOR: {
-    permissions: ['dashboard.read', 'org.read', 'employee.read', 'audit.read'],
+    permissions: [
+      'dashboard.read', 'org.read', 'employee.read', 'audit.read', 'leave.read', 'attendance.read', 'payroll.read',
+      'recruitment.read', 'report.export',
+    ],
     employeeScope: 'company',
   },
 };
+
+/** Roles a user with `user.manage` may assign. Super Administrator is platform-level and never assignable here. */
+export const ASSIGNABLE_ROLES: Role[] = ROLES.filter((r) => r !== 'SUPER_ADMIN');
 
 export function roleHas(role: Role, permission: Permission): boolean {
   return ROLE_DEFINITIONS[role].permissions.includes(permission);

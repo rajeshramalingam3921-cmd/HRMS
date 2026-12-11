@@ -17,6 +17,7 @@ export interface SessionUser {
   email: string;
   fullName: string;
   isSuperAdmin: boolean;
+  mfaEnabled: boolean;
 }
 
 export interface CompanyMembership {
@@ -168,4 +169,49 @@ export interface AuditLogEntry {
 export interface SearchResult {
   employees: { id: string; fullName: string; employeeCode: string; designationTitle: string | null }[];
   departments: { id: string; name: string }[];
+}
+
+export interface MfaChallengeResponse {
+  mfaRequired: true;
+  challengeToken: string;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpauthUri: string;
+}
+
+export interface SessionInfo {
+  id: string;
+  current: boolean;
+  ip: string | null;
+  userAgent: string | null;
+  createdAt: string;
+  lastSeenAt: string;
+}
+
+export interface CompanyUser {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  membershipStatus: 'ACTIVE' | 'SUSPENDED';
+  mfaEnabled: boolean;
+  lastLoginAt: string | null;
+  employee: { id: string; fullName: string; employeeCode: string } | null;
+}
+
+export interface OneTimeLink {
+  url: string;
+  expiresAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
 }
