@@ -7,57 +7,71 @@
  * Semantic CSS variables swap per theme; Tailwind utilities reference them.
  */
 :root {
-  --pos-bg: #f2f5f9;
+  --pos-bg: #f4f6fb;
   --pos-surface: #ffffff;
   --pos-surface-2: #f7f9fc;
-  --pos-border: #dce3ec;
-  --pos-border-strong: #c3cedc;
-  --pos-text: #172033;
-  --pos-text-muted: #556178;
-  --pos-navy: #111f38;
-  --pos-silver: #d8e1ed;
-  --pos-primary: #111f38;
-  --pos-primary-hover: #1d3157;
+  --pos-border: #e3e8f0;
+  --pos-border-strong: #cbd4e1;
+  --pos-text: #0f1a2e;
+  --pos-text-muted: #5a667a;
+  --pos-navy: #0b1b36;
+  --pos-silver: #dbe4f3;
+  --pos-primary: #2350d8;
+  --pos-primary-hover: #1b40b3;
   --pos-on-primary: #ffffff;
-  --pos-accent-soft: #e8eef6;
-  --pos-success: #167d69;
-  --pos-success-soft: #e3f3ef;
-  --pos-danger: #c83d4d;
-  --pos-danger-soft: #fbe9eb;
-  --pos-warning: #9a5b0b;
-  --pos-warning-soft: #fdf1df;
+  --pos-primary-soft: #eaf0fe;
+  --pos-accent-soft: #eef2f8;
+  --pos-success: #12785f;
+  --pos-success-soft: #e2f4ee;
+  --pos-danger: #c4364a;
+  --pos-danger-soft: #fceaec;
+  --pos-warning: #94570a;
+  --pos-warning-soft: #fdf2e0;
+  --pos-violet: #6a45d1;
+  --pos-violet-soft: #f1ecfd;
   --pos-focus: #2f6fd6;
-  --pos-sidebar: #111f38;
-  --pos-sidebar-text: #c9d4e3;
-  --pos-sidebar-active: #1f3358;
+  --pos-sidebar: #0b1b36;
+  --pos-sidebar-2: #12274b;
+  --pos-sidebar-text: #b9c6db;
+  --pos-sidebar-active: rgb(110 147 255 / 0.16);
+  --pos-sidebar-accent: #7ea0ff;
   --series-1: #257de0;
   --series-2: #f47230;
+  --pos-shadow-rgb: 15 26 46;
+  --pos-shadow-strength: 1;
   color-scheme: light;
 }
 .dark {
-  --pos-bg: #0b1220;
-  --pos-surface: #121b2d;
-  --pos-surface-2: #172238;
-  --pos-border: #26334d;
-  --pos-border-strong: #34446a;
-  --pos-text: #e6ecf5;
-  --pos-text-muted: #9aa7bd;
-  --pos-primary: #d8e1ed;
-  --pos-primary-hover: #c3d0e2;
-  --pos-on-primary: #111f38;
-  --pos-accent-soft: #1b2944;
+  --pos-bg: #0a1020;
+  --pos-surface: #111a2c;
+  --pos-surface-2: #16213a;
+  --pos-border: #223050;
+  --pos-border-strong: #314369;
+  --pos-text: #e7edf7;
+  --pos-text-muted: #9ba8bf;
+  --pos-primary: #7a9cff;
+  --pos-primary-hover: #93afff;
+  --pos-on-primary: #0a1020;
+  --pos-primary-soft: #1a2853;
+  --pos-accent-soft: #1a2640;
   --pos-success: #3fb89e;
   --pos-success-soft: #12302b;
   --pos-danger: #ec6f7d;
   --pos-danger-soft: #3a1a20;
   --pos-warning: #e2a24a;
   --pos-warning-soft: #33250f;
+  --pos-violet: #a78bfa;
+  --pos-violet-soft: #2a2050;
   --pos-focus: #7aa7f0;
-  --pos-sidebar: #0d1628;
+  --pos-sidebar: #070d1a;
+  --pos-sidebar-2: #0d1830;
   --pos-sidebar-text: #aebbd0;
-  --pos-sidebar-active: #1b2944;
+  --pos-sidebar-active: rgb(122 156 255 / 0.14);
+  --pos-sidebar-accent: #7a9cff;
   --series-1: #338ced;
   --series-2: #e76624;
+  --pos-shadow-rgb: 0 0 0;
+  --pos-shadow-strength: 3;
   color-scheme: dark;
 }
 
@@ -75,6 +89,7 @@
   --color-primary: var(--pos-primary);
   --color-primary-hover: var(--pos-primary-hover);
   --color-on-primary: var(--pos-on-primary);
+  --color-primary-soft: var(--pos-primary-soft);
   --color-accent-soft: var(--pos-accent-soft);
   --color-success: var(--pos-success);
   --color-success-soft: var(--pos-success-soft);
@@ -82,16 +97,21 @@
   --color-danger-soft: var(--pos-danger-soft);
   --color-warning: var(--pos-warning);
   --color-warning-soft: var(--pos-warning-soft);
+  --color-violet: var(--pos-violet);
+  --color-violet-soft: var(--pos-violet-soft);
   --color-focus: var(--pos-focus);
   --color-sidebar: var(--pos-sidebar);
   --color-sidebar-text: var(--pos-sidebar-text);
   --color-sidebar-active: var(--pos-sidebar-active);
+  --color-sidebar-accent: var(--pos-sidebar-accent);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
-  --radius-card: 10px;
-  --radius-control: 7px;
-  --shadow-card: 0 1px 2px rgb(17 31 56 / 0.05), 0 1px 1px rgb(17 31 56 / 0.03);
-  --shadow-pop: 0 10px 30px -8px rgb(17 31 56 / 0.25), 0 2px 6px rgb(17 31 56 / 0.08);
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: 0 1px 2px rgb(var(--pos-shadow-rgb) / calc(0.04 * var(--pos-shadow-strength))), 0 2px 8px -2px rgb(var(--pos-shadow-rgb) / calc(0.06 * var(--pos-shadow-strength)));
+  --shadow-card-hover: 0 2px 4px rgb(var(--pos-shadow-rgb) / calc(0.05 * var(--pos-shadow-strength))), 0 12px 24px -8px rgb(var(--pos-shadow-rgb) / calc(0.14 * var(--pos-shadow-strength)));
+  --shadow-pop: 0 16px 40px -12px rgb(var(--pos-shadow-rgb) / calc(0.28 * var(--pos-shadow-strength))), 0 4px 10px rgb(var(--pos-shadow-rgb) / calc(0.08 * var(--pos-shadow-strength)));
+  --shadow-button: 0 1px 2px rgb(var(--pos-shadow-rgb) / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
 @layer base {
@@ -110,6 +130,20 @@
 }
 
 @layer components {
+  .sidebar-surface {
+    background:
+      radial-gradient(120% 60% at 0% 0%, rgb(110 147 255 / 0.14), transparent 60%),
+      linear-gradient(180deg, var(--pos-sidebar-2), var(--pos-sidebar));
+  }
+  .brand-tile {
+    background: linear-gradient(135deg, #5b84ff 0%, #2350d8 55%, #1a3aa6 100%);
+    box-shadow: 0 4px 12px -2px rgb(35 80 216 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  }
+  .hero-surface {
+    background:
+      radial-gradient(80% 140% at 100% 0%, rgb(110 147 255 / 0.28), transparent 60%),
+      linear-gradient(120deg, #0b1b36 0%, #15305e 100%);
+  }
   .skeleton {
     @apply rounded bg-line/60;
     animation: pos-pulse 1.4s ease-in-out infinite;

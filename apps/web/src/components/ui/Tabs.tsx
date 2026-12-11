@@ -24,9 +24,9 @@ export function Tabs<T extends string>({ tabs, active, onChange, label }: { tabs
             const n = tabs[(i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]!;
             onChange(n.id); document.getElementById(`tab-${n.id}`)?.focus();
           }}
-          className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap ${active === t.id ? 'border-primary text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+          className={`-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap ${active === t.id ? 'border-primary text-primary' : 'border-transparent text-muted hover:border-line-strong hover:text-ink'}`}>
           {t.label}
-          {!!t.count && <span className="rounded-full bg-primary px-1.5 text-[11px] leading-4 text-on-primary">{t.count}</span>}
+          {!!t.count && <span className="rounded-full bg-primary-soft px-1.5 text-[11px] font-semibold leading-4 text-primary">{t.count}</span>}
         </button>
       ))}
     </div>
