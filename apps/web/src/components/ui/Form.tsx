@@ -4,7 +4,7 @@ import { twMerge } from 'tailwind-merge';
 
 const control =
   'w-full rounded-[var(--radius-control)] border bg-surface px-3 text-sm text-ink placeholder:text-muted/70 ' +
-  'transition-colors hover:border-muted/40 focus:outline-none focus:ring-2 focus:ring-focus/40 focus:border-focus disabled:bg-surface-2 disabled:text-muted';
+  'transition-colors focus:outline-none focus:ring-2 focus:ring-focus/40 focus:border-focus disabled:bg-surface-2 disabled:text-muted';
 
 export function Field({ label, error, hint, required, children, className }: {
   label: string; error?: string; hint?: string; required?: boolean; className?: string;
@@ -28,19 +28,19 @@ export function Field({ label, error, hint, required, children, className }: {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={twMerge(clsx(control, 'h-9', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong', className))} {...rest} />;
+  return <input ref={ref} className={twMerge(clsx(control, 'h-9', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong hover:border-muted/40', className))} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
   return (
-    <select ref={ref} className={twMerge(clsx(control, 'h-9 pr-8', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong', className))} {...rest}>
+    <select ref={ref} className={twMerge(clsx(control, 'h-9 pr-8', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong hover:border-muted/40', className))} {...rest}>
       {children}
     </select>
   );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
-  return <textarea ref={ref} className={twMerge(clsx(control, 'py-2 min-h-20', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong', className))} {...rest} />;
+  return <textarea ref={ref} className={twMerge(clsx(control, 'py-2 min-h-20', rest['aria-invalid'] ? 'border-danger' : 'border-line-strong hover:border-muted/40', className))} {...rest} />;
 });
 
 export function Checkbox({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {

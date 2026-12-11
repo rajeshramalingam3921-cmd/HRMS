@@ -33,7 +33,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={clsx(
-        'inline-flex items-center justify-center rounded-[var(--radius-control)] font-medium whitespace-nowrap transition-[background-color,border-color,box-shadow,opacity] duration-150 active:translate-y-px',
+        'inline-flex items-center justify-center rounded-[var(--radius-control)] font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-150 active:translate-y-px',
         'disabled:cursor-not-allowed disabled:opacity-55',
         variants[variant], sizes[size], className,
       )}

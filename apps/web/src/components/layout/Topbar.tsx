@@ -57,7 +57,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         </IconButton>
         <NotificationsMenu />
         <Popover label="Account menu" width="w-64" trigger={(p) => (
-          <button type="button" {...p} aria-label="Account menu" className="ml-1 flex items-center gap-2.5 rounded-full border border-transparent p-1 pr-2.5 hover:border-line hover:bg-surface-2">
+          <button type="button" {...p} aria-label={`Account menu for ${me.user.fullName}`} className="ml-1 flex items-center gap-2.5 rounded-full border border-transparent p-1 pr-2.5 hover:border-line hover:bg-surface-2">
             <span className="brand-tile flex size-8 items-center justify-center rounded-full text-[11.5px] font-semibold text-white" aria-hidden>{initials(me.user.fullName)}</span>
             <span className="hidden min-w-0 text-left leading-tight xl:block">
               <span className="block max-w-36 truncate text-[13px] font-medium text-ink">{me.user.fullName}</span>

@@ -37,6 +37,8 @@
   --pos-sidebar-accent: #7ea0ff;
   --series-1: #257de0;
   --series-2: #f47230;
+  --pos-shadow-rgb: 15 26 46;
+  --pos-shadow-strength: 1;
   color-scheme: light;
 }
 .dark {
@@ -68,6 +70,8 @@
   --pos-sidebar-accent: #7a9cff;
   --series-1: #338ced;
   --series-2: #e76624;
+  --pos-shadow-rgb: 0 0 0;
+  --pos-shadow-strength: 3;
   color-scheme: dark;
 }
 
@@ -104,10 +108,10 @@
   --color-series-2: var(--series-2);
   --radius-card: 12px;
   --radius-control: 8px;
-  --shadow-card: 0 1px 2px rgb(15 26 46 / 0.04), 0 2px 8px -2px rgb(15 26 46 / 0.06);
-  --shadow-card-hover: 0 2px 4px rgb(15 26 46 / 0.05), 0 12px 24px -8px rgb(15 26 46 / 0.14);
-  --shadow-pop: 0 16px 40px -12px rgb(15 26 46 / 0.28), 0 4px 10px rgb(15 26 46 / 0.08);
-  --shadow-button: 0 1px 2px rgb(15 26 46 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --shadow-card: 0 1px 2px rgb(var(--pos-shadow-rgb) / calc(0.04 * var(--pos-shadow-strength))), 0 2px 8px -2px rgb(var(--pos-shadow-rgb) / calc(0.06 * var(--pos-shadow-strength)));
+  --shadow-card-hover: 0 2px 4px rgb(var(--pos-shadow-rgb) / calc(0.05 * var(--pos-shadow-strength))), 0 12px 24px -8px rgb(var(--pos-shadow-rgb) / calc(0.14 * var(--pos-shadow-strength)));
+  --shadow-pop: 0 16px 40px -12px rgb(var(--pos-shadow-rgb) / calc(0.28 * var(--pos-shadow-strength))), 0 4px 10px rgb(var(--pos-shadow-rgb) / calc(0.08 * var(--pos-shadow-strength)));
+  --shadow-button: 0 1px 2px rgb(var(--pos-shadow-rgb) / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
 
 @layer base {

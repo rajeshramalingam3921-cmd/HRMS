@@ -149,9 +149,9 @@ export function DashboardPage() {
       <section className="hero-surface relative mb-6 overflow-hidden rounded-[var(--radius-card)] px-6 py-6 text-white shadow-[var(--shadow-card)] sm:px-8">
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#9db5ff]">{me?.activeCompany?.companyName ?? 'Workforce overview'}</p>
-            <h1 className="mt-1.5 text-[26px] font-semibold leading-tight tracking-[-0.015em]">Welcome back, {me?.user.fullName.split(' ')[0] ?? ''}</h1>
-            <p className="mt-1 text-sm text-[#c4d0e6]">{data ? `${SCOPE_TEXT[data.scope]} · updated ${formatDateTime(data.asOf)}` : 'Workforce overview'}</p>
+            {me?.activeCompany && <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[#9db5ff]">{me.activeCompany.companyName}</p>}
+            <h1 className="mt-1.5 first:mt-0 text-[26px] font-semibold leading-tight tracking-[-0.015em]">Welcome back, {me?.user.fullName.split(' ')[0] ?? ''}</h1>
+            <p className="mt-1 text-sm text-[#c4d0e6]">{data ? `${SCOPE_TEXT[data.scope]} · updated ${formatDateTime(data.asOf)}` : 'Loading your workforce overview…'}</p>
           </div>
           <Button size="sm" icon={<RefreshCw className="size-4" />} onClick={() => refetch()} loading={isFetching && !isPending}
             className="border-white/20! bg-white/10! text-white! shadow-none! hover:bg-white/20!">Refresh</Button>
