@@ -18,6 +18,9 @@ const envSchema = z.object({
   DATA_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes, base64-encoded'),
   /** Public origin of the web app, used to build invite and reset links. */
   APP_BASE_URL: z.string().url().default('http://localhost:5173'),
+  /** Optional. Enables the policy assistant. Keep it in a secret manager; never commit it. */
+  ANTHROPIC_API_KEY: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  AI_ASSISTANT_MODEL: z.string().min(1).default('claude-opus-5-5'),
   ALLOW_DEMO_SEED: z
     .enum(['true', 'false'])
     .default('false')

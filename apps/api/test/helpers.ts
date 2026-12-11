@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Role } from '@peopleos/shared';
 import { buildApp } from '../src/app.js';
+import type { AssistantClient } from '../src/lib/assistant.js';
 import { hashPassword } from '../src/auth/password.js';
 import { loadConfig } from '../src/config.js';
 import { createDb, type DB } from '../src/db/index.js';
 
 export const PASSWORD = 'Correct-Horse-9';
 
-export async function setupApp(overrides: Record<string, string> = {}) {
+export async function setupApp(overrides: Record<string, string> = {}, extra: { assistant?: AssistantClient | null } = {}) {
   const config = loadConfig({ ...process.env, ...overrides });
   const db = createDb(config.DATABASE_URL, 5);
-  const app = await buildApp({ config, db });
+  const app = await buildApp({ config, db, assistant: extra.assistant ?? null });
   return { app, db, close: async () => { await app.close(); await db.destroy(); } };
 }
 

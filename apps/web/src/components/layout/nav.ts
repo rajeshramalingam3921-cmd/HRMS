@@ -27,6 +27,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { label: 'Performance', to: '/performance', icon: Target, anyOf: ['performance.self', 'performance.review', 'performance.manage'] },
       { label: 'Helpdesk', to: '/helpdesk', icon: LifeBuoy, anyOf: ['helpdesk.raise', 'helpdesk.manage'] },
       { label: 'Policies', to: '/policies', icon: BookOpen },
+      { label: 'Policy assistant', to: '/assistant', icon: Bot, permission: 'ai.use' },
       { label: 'Organization', to: '/organization', icon: Network, permission: 'org.read' },
       { label: 'Audit log', to: '/audit', icon: ScrollText, permission: 'audit.read' },
     ],
@@ -42,6 +43,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Administration',
     items: [
       { label: 'Payroll', to: '/payroll', icon: Wallet, permission: 'payroll.read' },
+      { label: 'Reports', to: '/reports', icon: BarChart3, permission: 'report.export' },
       { label: 'Users & roles', to: '/users', icon: ShieldCheck, permission: 'user.manage' },
     ],
   },
@@ -49,8 +51,6 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     title: 'Planned modules',
     items: [
       { label: 'Learning', to: '/modules/learning', icon: GraduationCap, planned: true },
-      { label: 'Reports', to: '/modules/reports', icon: BarChart3, planned: true },
-      { label: 'AI Assistant', to: '/modules/ai-assistant', icon: Bot, planned: true },
     ],
   },
 ];

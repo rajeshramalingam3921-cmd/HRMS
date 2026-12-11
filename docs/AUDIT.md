@@ -88,6 +88,12 @@ automated E2E suite.
 - **Phase 3 (leave & attendance) — done.** Delivered ahead of documents/self-service because payroll depends on loss-of-pay days. Migration `0003_leave_attendance` (rollback: `npm run db:rollback` drops the new tables and columns; leave and attendance data would be lost, so take a backup first). Ledger and attendance rules covered by `leave-attendance.test.ts`.
 - **Phase 4 (payroll & compensation) — done.** Migration `0004_payroll` (rollback drops all compensation and payroll tables — back up first). No statutory rates are shipped: the demo company receives clearly labelled, unverified sample rules, and approval of a payroll that uses unverified rules is refused for any non-demo company. Covered by `payroll.test.ts` (engine rounding, proration, ceilings, slabs, separation of duties, immutability triggers, field-level access, export permissions).
 
+- **Phase 5 (talent & service) — done.** Recruitment, onboarding and exits, performance, helpdesk, announcements and policies. Migration `0005_talent` (rollback drops all of these tables — back up first). Covered by `talent.test.ts` (maker-checker on requisitions and offers, interviewer-only feedback, staged review visibility, internal notes, per-version acknowledgement, append-only triggers, tenant isolation).
+- **Phase 6 (reports & policy assistant) — done.** No schema change, so there is no migration or rollback step.
+  - Reports: six CSV exports behind `report.export` plus the module's own read permission (checked on the download, not only in the list), filtered by tenant and data scope, with personal fields only for `employee.sensitive.read`. The payroll summary carries run totals only, never individual salaries, and the helpdesk report omits ticket text. Every export is audited with its filters and row count.
+  - Policy assistant: uses the Claude API (`@anthropic-ai/sdk`) and stays off unless `ANTHROPIC_API_KEY` is set. It is grounded only on published policy versions of the caller's company, which every employee can already read, so it cannot expose data across permission boundaries. The system prompt forbids deciding individual cases (eligibility, pay, approvals, discipline) and treats policy text as content, not instructions. Answers are structured and cite policies by reference, and unknown citations are dropped. Limits: 10 requests per minute and 30 questions per user per hour. The audit log records that a question was asked, never its text.
+  - Covered by `reports-assistant.test.ts`: report permissions per role, sensitive-field filtering, tenant isolation, filter validation, formula escaping, export auditing, assistant grounding (no drafts, no other tenant, no employee data), citation mapping, refusals, upstream failure and the disabled state. The model is replaced by a fake client in tests. The live API was not called during development: the request shape was checked against a stubbed transport.
+
 ## 6. Known limitations
 
 - Invitations and password resets produce one-time links for an administrator to share; no email is sent.
@@ -102,3 +108,6 @@ automated E2E suite.
 - Job requisitions are raised by recruitment staff; managers cannot raise them directly yet. Interview scheduling does not create calendar invites.
 - Helpdesk resolution targets are fixed company defaults (8/24/72/120 hours by priority) measured in calendar hours, not business hours.
 - Offboarding does not compute full-and-final settlement; it is a checklist task for HR and payroll.
+- Reports are fixed CSV exports. There is no custom report builder, scheduling, or XLSX/PDF output yet.
+- The policy assistant answers from published policies only. It does not read an employee's own records (for example leave balances); those stay on their pages. Questions are sent to Anthropic's API, so check that your data-processing terms cover this before enabling it. Conversations are not saved.
+- Learning (training, certifications, skills) is not built.

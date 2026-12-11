@@ -2,11 +2,11 @@
 
 **Empowering People. Elevating Business.**
 
-An enterprise HRMS for businesses in India, designed to expand internationally. Phase 1 ships the foundation:
-secure multi-tenant authentication, role-based access control, company structure, Employee 360 records,
-an executive dashboard computed from real data, and an append-only audit trail.
+An enterprise HRMS for businesses in India, designed to expand internationally. It covers secure multi-tenant
+authentication and RBAC, company structure, Employee 360, leave and attendance, payroll, recruitment, onboarding and
+exits, performance, helpdesk, policies, reports and an optional policy assistant — on an append-only audit trail.
 
-> Status: **Phases 1–5 delivered (foundation, security & admin, leave & attendance, payroll, talent & service).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> Status: **Phases 1–6 delivered (foundation, security & admin, leave & attendance, payroll, talent & service, reports & policy assistant).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
 > for the audit, the phased roadmap and known limitations.
 
 ## What works today
@@ -28,10 +28,16 @@ an executive dashboard computed from real data, and an append-only audit trail.
 | Attendance | Shifts with grace and half/full-day thresholds; web check-in/out (time + IP only — no location or biometric verification); daily status built from records, leave, holidays and weekly offs; corrections with approval (previous times kept in the audit log); team summaries |
 | Compensation | Salary components; effective-dated, append-only compensation revisions; encrypted bank details (last four digits shown); pay visible only to compensation roles and the employee; nobody edits their own pay |
 | Payroll | Money in integer paise end to end; statutory rules (PF, ESI, professional tax) are company data with jurisdiction, effective dates, source reference and second-person verification — none are built in; runs go draft → calculated → approved (by someone other than the calculator) → locked; database triggers make approved/locked calculations immutable; loss of pay from unpaid leave or attendance; one-time adjustments (TDS, bonus, arrears); per-line calculation ledger; payslips; register and bank-transfer CSV exports (formula-injection safe, audited) |
+| Recruitment | Job requisitions approved by someone other than the requester; candidate pipeline with human-recorded stage changes (rejection needs a reason); interviews with feedback from the assigned interviewer only; offers with maker-checker approval; hiring creates a probation employee (compensation is never copied from the offer) |
+| Onboarding & exits | Checklist templates with HR/IT/manager/employee tasks and due offsets; onboarding on hire; offboarding sets the notice period, and the exit completes only after every task is done and the exit date has passed; optional access revocation |
+| Performance | Review cycles; goals; self-review → manager review → employee acknowledgement, with the manager's assessment hidden until completed |
+| Helpdesk | HR tickets with priority-based resolution targets, assignment to helpdesk staff, internal notes hidden from the requester |
+| Announcements & policies | Company or department announcements (in-app only); versioned policy library with per-version acknowledgement; published versions are append-only |
+| Reports | Six CSV reports (headcount, leave balances, attendance, payroll summary, recruitment pipeline, helpdesk SLA). Each needs `report.export` plus the module's read permission, follows the caller's data scope, includes personal fields only with `employee.sensitive.read`, escapes spreadsheet formulas and is audited |
+| Policy assistant | Optional Q&A over the company's published policies using the Claude API. Off unless `ANTHROPIC_API_KEY` is set. It receives no employee, pay or other restricted data, cites the policies it used, never decides individual cases, and is audited without storing question or answer text |
 | UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
 
-Modules listed under "Planned modules" in the sidebar (recruitment, performance, …) open a page
-that says they are not enabled yet. They show no data.
+Learning is the only module still listed under "Planned modules"; its page says it is not enabled yet and shows no data.
 
 ## Stack
 
@@ -94,6 +100,10 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | `5` / `15` | Account lockout policy |
 | `ALLOW_DEMO_SEED` | `false` | Must be `true` to run the demo seed (never in production) |
 | `DEMO_PASSWORD` | — | Optional password for demo users |
+| `DATA_ENCRYPTION_KEY` | — (required) | 32 random bytes, base64. Encrypts MFA seeds and bank account numbers at rest |
+| `APP_BASE_URL` | `http://localhost:5173` | Public URL of the web app, used in invite and reset links |
+| `ANTHROPIC_API_KEY` | — (optional) | Enables the policy assistant. Leave unset to keep it off. Store it in a secret manager |
+| `AI_ASSISTANT_MODEL` | `claude-opus-5-5` | Model used by the policy assistant |
 
 ## Deployment notes
 

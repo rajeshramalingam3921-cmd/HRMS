@@ -557,3 +557,8 @@ export const policySchema = z.object({
 });
 export const policyUpdateSchema = policySchema.partial();
 export const policyPublishSchema = z.object({ effectiveFrom: isoDate, changeNote: optionalText(500) });
+
+// ---------------- Phase 6: assistant ----------------
+export const assistantQuestionSchema = z.object({
+  question: z.string().trim().min(3, 'Ask a question of at least a few words').max(1000, 'Keep the question under 1,000 characters'),
+});

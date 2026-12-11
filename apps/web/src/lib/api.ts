@@ -50,3 +50,30 @@ export function qs(params: Record<string, string | number | undefined | null>) {
   const out = s.toString();
   return out ? `?${out}` : '';
 }
+
+/**
+ * Downloads a file from a GET endpoint. Errors (permission, validation) come
+ * back as the server's message instead of a saved JSON file.
+ */
+export async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'text/csv, application/json' } });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your connection and try again.');
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as ApiErrorBody | null;
+    if (res.status === 401) onUnauthorized?.();
+    throw new ApiError(res.status, data?.error?.code ?? 'ERROR', data?.error?.message ?? `Download failed (${res.status})`, data?.error?.fields);
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

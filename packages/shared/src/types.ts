@@ -720,3 +720,32 @@ export interface PolicyDetail extends PolicySummary {
   draftBody?: string;
   versions: { version: number; effectiveFrom: string; changeNote: string | null; publishedBy: string | null; publishedAt: string }[];
 }
+
+// ---------------- Phase 6: reports & assistant ----------------
+export interface ReportDefinition {
+  id: string;
+  title: string;
+  description: string;
+  /** Which filters the report takes. */
+  params: 'none' | 'year' | 'range';
+}
+
+export interface AssistantSource {
+  policyId: string;
+  title: string;
+  version: number;
+}
+
+export interface AssistantStatus {
+  enabled: boolean;
+  /** Why the assistant is off, when it is. */
+  reason: string | null;
+  policyCount: number;
+}
+
+export interface AssistantAnswer {
+  answer: string;
+  sources: AssistantSource[];
+  /** The model declined or could not answer from the policies. */
+  declined: boolean;
+}

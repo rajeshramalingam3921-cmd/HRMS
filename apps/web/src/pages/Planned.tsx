@@ -6,16 +6,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { NAV_SECTIONS } from '../components/layout/nav';
 
 const SCOPE: Record<string, string> = {
-  recruitment: 'Job requisitions, candidate pipeline, interview scorecards and offers.',
-  onboarding: 'Configurable onboarding and exit checklists, document collection and asset assignment.',
-  attendance: 'Shifts, check-in/out, exceptions and approved corrections with audit history.',
-  leave: 'Leave types, accrual policies, balance ledger and approval chains.',
-  payroll: 'Salary structures, configurable statutory components, payroll runs with review and locking.',
-  performance: 'Goals, review cycles, feedback and development plans.',
   learning: 'Training programmes, certifications and skills inventory.',
-  helpdesk: 'HR tickets with categories, SLAs and a policy library.',
-  reports: 'Workforce, attendance, leave and payroll reports with permission-aware exports.',
-  'ai-assistant': 'Policy Q&A and report summaries that respect the same access rules. It will not make employment decisions.',
 };
 
 export function PlannedModulePage() {

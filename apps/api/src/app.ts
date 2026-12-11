@@ -23,6 +23,9 @@ import { recruitmentRoutes } from './routes/recruitment.js';
 import { lifecycleRoutes } from './routes/lifecycle.js';
 import { performanceRoutes } from './routes/performance.js';
 import { serviceRoutes } from './routes/service.js';
+import { reportRoutes } from './routes/reports.js';
+import { assistantRoutes } from './routes/assistant.js';
+import { createAnthropicAssistant, type AssistantClient } from './lib/assistant.js';
 import { Encryptor } from './lib/crypto.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
@@ -43,7 +46,7 @@ const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   policies_title_key: ['title', 'A policy with this title already exists'],
 };
 
-export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<FastifyInstance> {
+export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: AssistantClient | null }): Promise<FastifyInstance> {
   const { config, db } = opts;
   const app = Fastify({
     trustProxy: config.TRUST_PROXY,
@@ -58,6 +61,9 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   app.decorate('db', db);
   app.decorate('config', config);
   app.decorate('encryptor', new Encryptor(config.DATA_ENCRYPTION_KEY));
+  // The assistant is off unless an API key is configured (or a client is injected, e.g. in tests).
+  app.decorate('assistant', opts.assistant !== undefined ? opts.assistant
+    : config.ANTHROPIC_API_KEY ? createAnthropicAssistant(config.ANTHROPIC_API_KEY, config.AI_ASSISTANT_MODEL) : null);
 
   await app.register(helmet, {
     contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
@@ -110,5 +116,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   await app.register(lifecycleRoutes);
   await app.register(performanceRoutes);
   await app.register(serviceRoutes);
+  await app.register(reportRoutes);
+  await app.register(assistantRoutes);
   return app;
 }
