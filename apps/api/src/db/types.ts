@@ -317,6 +317,145 @@ export interface AttendanceRegularizationsTable {
   created_at: Generated<Date>;
 }
 
+// ---------------- Phase 4: compensation & payroll (money in integer paise) ----------------
+type Paise = ColumnType<number, number | bigint, number | bigint>;
+type Json<T> = ColumnType<T, string, string>;
+type GeneratedPaise = ColumnType<number, number | bigint | undefined, number | bigint>;
+
+export interface SalaryComponentsTable {
+  id: Generated<string>;
+  company_id: string;
+  code: string;
+  name: string;
+  kind: 'EARNING' | 'DEDUCTION';
+  is_pf_wage: Generated<boolean>;
+  is_taxable: Generated<boolean>;
+  prorate: Generated<boolean>;
+  sort_order: Generated<number>;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface CompensationRevisionsTable {
+  id: Generated<string>;
+  company_id: string;
+  employee_id: string;
+  effective_from: DateCol;
+  annual_ctc_paise: Paise;
+  reason: string;
+  created_by: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface CompensationLinesTable {
+  id: Generated<string>;
+  company_id: string;
+  revision_id: string;
+  component_id: string;
+  monthly_paise: Paise;
+}
+
+export interface EmployeePaymentDetailsTable {
+  employee_id: string;
+  company_id: string;
+  account_holder: string;
+  account_number_enc: string;
+  account_last4: string;
+  ifsc: string;
+  bank_name: string | null;
+  updated_by: string | null;
+  updated_at: Generated<Date>;
+}
+
+export interface StatutoryRulesTable {
+  id: Generated<string>;
+  company_id: string;
+  kind: 'PF' | 'ESI' | 'PT';
+  jurisdiction: string;
+  effective_from: DateCol;
+  effective_to: ColumnType<string | null, string | null | undefined, string | null>;
+  params: Json<Record<string, unknown>>;
+  source_reference: string | null;
+  verification_status: Generated<'UNVERIFIED' | 'VERIFIED'>;
+  verified_by: string | null;
+  verified_at: NullableTimestamp;
+  notes: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export type PayrollRunStatus = 'DRAFT' | 'CALCULATED' | 'APPROVED' | 'LOCKED' | 'CANCELLED';
+export interface PayrollRunsTable {
+  id: Generated<string>;
+  company_id: string;
+  period: string;
+  status: Generated<PayrollRunStatus>;
+  lop_source: Generated<'ATTENDANCE' | 'LEAVE_ONLY'>;
+  employee_count: Generated<number>;
+  gross_paise: GeneratedPaise;
+  deductions_paise: GeneratedPaise;
+  net_paise: GeneratedPaise;
+  employer_paise: GeneratedPaise;
+  uses_unverified_rules: Generated<boolean>;
+  warnings: ColumnType<string[], string | undefined, string>;
+  created_by: string | null;
+  calculated_by: string | null;
+  calculated_at: NullableTimestamp;
+  approved_by: string | null;
+  approved_at: NullableTimestamp;
+  locked_by: string | null;
+  locked_at: NullableTimestamp;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface PayrollAdjustmentsTable {
+  id: Generated<string>;
+  company_id: string;
+  run_id: string;
+  employee_id: string;
+  kind: 'EARNING' | 'DEDUCTION';
+  code: string;
+  label: string;
+  amount_paise: Paise;
+  is_taxable: Generated<boolean>;
+  note: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface PayrollRunEmployeesTable {
+  id: Generated<string>;
+  company_id: string;
+  run_id: string;
+  employee_id: string;
+  revision_id: string | null;
+  days_in_period: number;
+  employed_days: Numeric;
+  lop_days: Numeric;
+  payable_days: Numeric;
+  gross_paise: Paise;
+  deductions_paise: Paise;
+  net_paise: Paise;
+  employer_paise: Paise;
+  warnings: ColumnType<string[], string | undefined, string>;
+}
+
+export interface PayrollLinesTable {
+  id: Generated<string>;
+  company_id: string;
+  run_id: string;
+  run_employee_id: string;
+  seq: number;
+  kind: 'EARNING' | 'DEDUCTION' | 'EMPLOYER';
+  code: string;
+  label: string;
+  amount_paise: Paise;
+  basis: Json<Record<string, unknown>>;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -339,6 +478,15 @@ export interface Database {
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;
+  salary_components: SalaryComponentsTable;
+  compensation_revisions: CompensationRevisionsTable;
+  compensation_lines: CompensationLinesTable;
+  employee_payment_details: EmployeePaymentDetailsTable;
+  statutory_rules: StatutoryRulesTable;
+  payroll_runs: PayrollRunsTable;
+  payroll_adjustments: PayrollAdjustmentsTable;
+  payroll_run_employees: PayrollRunEmployeesTable;
+  payroll_lines: PayrollLinesTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

@@ -39,6 +39,8 @@ export function computeMetrics(tz: string, rule: ShiftRule | null, checkIn: Date
 export interface DetailedDay extends AttendanceDay {
   /** Fraction of the day lost to unpaid absence (0, 0.5 or 1). Used by payroll. */
   lopFraction: number;
+  /** Fraction of the day covered by approved unpaid leave (0, 0.5 or 1). */
+  unpaidLeaveFraction: number;
   isWorkingDay: boolean;
 }
 
@@ -68,15 +70,16 @@ export async function buildDays(db: DB, companyId: string, employeeId: string, f
       date: d, status: 'UPCOMING', checkIn: rec?.check_in ? new Date(rec.check_in).toISOString() : null,
       checkOut: rec?.check_out ? new Date(rec.check_out).toISOString() : null, workedMinutes: rec?.worked_minutes ?? 0,
       lateMinutes: rec?.late_minutes ?? 0, earlyLeaveMinutes: rec?.early_leave_minutes ?? 0, overtimeMinutes: rec?.overtime_minutes ?? 0,
-      note: null, lopFraction: 0, isWorkingDay: !off,
+      note: null, lopFraction: 0, unpaidLeaveFraction: 0, isWorkingDay: !off,
     };
     let status: DayStatus;
     if (leave && !leave.half_day) {
-      status = 'LEAVE'; base.note = leave.name; base.lopFraction = leave.is_paid ? 0 : 1;
+      status = 'LEAVE'; base.note = leave.name; base.lopFraction = leave.is_paid ? 0 : 1; base.unpaidLeaveFraction = base.lopFraction;
     } else if (leave && leave.half_day) {
       status = 'HALF_DAY_LEAVE'; base.note = leave.name;
       const workedHalf = !!rec?.check_in && (rec.status === 'PRESENT' || rec.status === 'HALF_DAY');
-      base.lopFraction = (leave.is_paid ? 0 : 0.5) + (workedHalf || d > today ? 0 : 0.5);
+      base.unpaidLeaveFraction = leave.is_paid ? 0 : 0.5;
+      base.lopFraction = base.unpaidLeaveFraction + (workedHalf || d > today ? 0 : 0.5);
     } else if (rec?.check_in) {
       if (rec.status === 'IN_PROGRESS' && d < today) { status = 'ABSENT'; base.note = 'Missing check-out'; }
       else status = rec.status;

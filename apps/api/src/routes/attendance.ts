@@ -143,7 +143,7 @@ export async function attendanceRoutes(app: FastifyInstance) {
     const q = parse(dateRangeQuerySchema, req.query);
     const employeeId = await resolveEmployee(auth, q.employeeId);
     const days = await buildDays(db, auth.companyId, employeeId, q.from, q.to);
-    return days.map(({ lopFraction: _l, isWorkingDay: _w, ...d }) => d);
+    return days.map(({ lopFraction: _l, unpaidLeaveFraction: _u, isWorkingDay: _w, ...d }) => d);
   });
 
   // ---------------- Manager / HR summary ----------------

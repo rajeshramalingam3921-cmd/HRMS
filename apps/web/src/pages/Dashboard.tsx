@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, RefreshCw, Table2, UserMinus, UserPlus, Users, Wallet, type LucideIcon,
+  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, RefreshCw, Table2, UserMinus, UserPlus, Users, type LucideIcon,
 } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type DashboardSummary } from '@peopleos/shared';
 import { api } from '../lib/api';
@@ -129,7 +129,6 @@ function MovementChart({ data }: { data: DashboardSummary['movement'] }) {
 }
 
 const MODULE_INFO: Record<string, { label: string; icon: LucideIcon; to: string }> = {
-  payroll: { label: 'Payroll', icon: Wallet, to: '/modules/payroll' },
   recruitment: { label: 'Recruitment', icon: BriefcaseBusiness, to: '/modules/recruitment' },
 };
 

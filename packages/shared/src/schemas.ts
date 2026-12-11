@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ROLES } from './rbac.js';
+import { parsePaise, parsePercentBp } from './money.js';
 
 export const EMPLOYMENT_TYPES = ['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'CONSULTANT'] as const;
 export type EmploymentType = (typeof EMPLOYMENT_TYPES)[number];
@@ -285,3 +286,91 @@ export const dateRangeQuerySchema = z.object({
   .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86400000 <= 92, { path: ['to'], message: 'Range is limited to 93 days' });
 
 export const weeklyOffSchema = z.object({ weeklyOffDays: z.array(z.number().int().min(0).max(6)).max(6) });
+
+// ---------------- Phase 4: compensation & payroll ----------------
+
+/** Accepts "12345.67" or 12345.67 and yields integer paise. */
+export const moneySchema = z.union([z.string(), z.number()]).transform((v, ctx) => {
+  const p = parsePaise(typeof v === 'number' ? v.toFixed(2) : v);
+  if (p === null) { ctx.addIssue({ code: 'custom', message: 'Enter an amount with up to 2 decimals' }); return z.NEVER; }
+  return p;
+});
+const percentBp = z.union([z.string(), z.number()]).transform((v, ctx) => {
+  const bp = parsePercentBp(String(v));
+  if (bp === null) { ctx.addIssue({ code: 'custom', message: 'Enter a percentage like 12 or 0.75' }); return z.NEVER; }
+  return bp;
+});
+const componentCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{1,16}$/, 'Up to 16 letters, numbers or _');
+
+export const COMPONENT_KINDS = ['EARNING', 'DEDUCTION'] as const;
+const componentFields = {
+  code: componentCode,
+  name: trimmed(80),
+  kind: z.enum(COMPONENT_KINDS),
+  isPfWage: z.boolean(),
+  isTaxable: z.boolean(),
+  prorate: z.boolean(),
+  sortOrder: z.number().int().min(0).max(1000),
+  isActive: z.boolean(),
+};
+export const salaryComponentCreateSchema = z.object({
+  ...componentFields,
+  isPfWage: componentFields.isPfWage.default(false),
+  isTaxable: componentFields.isTaxable.default(true),
+  prorate: componentFields.prorate.default(true),
+  sortOrder: componentFields.sortOrder.default(100),
+  isActive: componentFields.isActive.default(true),
+});
+export const salaryComponentUpdateSchema = z.object(componentFields).omit({ code: true, kind: true }).partial();
+
+export const compensationRevisionSchema = z.object({
+  effectiveFrom: isoDate,
+  annualCtc: moneySchema,
+  reason: trimmed(300),
+  lines: z.array(z.object({ componentId: z.uuid(), monthly: moneySchema })).min(1, 'Add at least one component').max(40),
+}).refine((v) => new Set(v.lines.map((l) => l.componentId)).size === v.lines.length, { path: ['lines'], message: 'Each component can appear once' });
+
+export const paymentDetailsSchema = z.object({
+  accountHolder: trimmed(120),
+  accountNumber: z.string().trim().regex(/^[0-9]{6,18}$/, '6 to 18 digits'),
+  ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC is 11 characters, e.g. ABCD0123456'),
+  bankName: optionalText(120),
+});
+
+export const STATUTORY_KINDS = ['PF', 'ESI', 'PT'] as const;
+const roundTo = z.enum(['RUPEE', 'PAISE']).default('RUPEE');
+export const pfParamsSchema = z.object({ employeeRate: percentBp, employerRate: percentBp, wageCeiling: moneySchema.nullable().default(null), roundTo });
+export const esiParamsSchema = z.object({ employeeRate: percentBp, employerRate: percentBp, grossCeiling: moneySchema, roundTo });
+export const ptParamsSchema = z.object({
+  slabs: z.array(z.object({ upTo: moneySchema.nullable(), amount: moneySchema })).min(1).max(20),
+  roundTo,
+});
+const ruleBase = {
+  jurisdiction: z.string().trim().min(2).max(60),
+  effectiveFrom: isoDate,
+  effectiveTo: isoDate.nullable().optional(),
+  sourceReference: optionalText(500),
+  notes: optionalText(500),
+};
+export const statutoryRuleSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('PF'), params: pfParamsSchema, ...ruleBase }),
+  z.object({ kind: z.literal('ESI'), params: esiParamsSchema, ...ruleBase }),
+  z.object({ kind: z.literal('PT'), params: ptParamsSchema, ...ruleBase }),
+]).refine((v) => !v.effectiveTo || v.effectiveTo >= v.effectiveFrom, { path: ['effectiveTo'], message: 'End before start' });
+export const ruleVerifySchema = z.object({ sourceReference: trimmed(500) });
+export const ruleCloseSchema = z.object({ effectiveTo: isoDate });
+
+export const payrollRunCreateSchema = z.object({
+  period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use YYYY-MM'),
+  lopSource: z.enum(['ATTENDANCE', 'LEAVE_ONLY']).default('LEAVE_ONLY'),
+});
+export const payrollAdjustmentSchema = z.object({
+  employeeId: z.uuid(),
+  kind: z.enum(COMPONENT_KINDS),
+  code: componentCode,
+  label: trimmed(80),
+  amount: moneySchema.refine((p) => p > 0, 'Must be more than zero'),
+  isTaxable: z.boolean().default(true),
+  note: optionalText(300),
+});
+export const reopenSchema = z.object({ reason: trimmed(300) });

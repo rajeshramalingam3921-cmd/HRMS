@@ -86,12 +86,16 @@ automated E2E suite.
 - **Phase 1 — done.** Foundation as described above.
 - **Phase 2 (security & admin) — done.** TOTP MFA, recovery codes, session management, user/role admin UI, one-time invite and reset links, in-app notifications. Email delivery is not implemented, so links are shown once to the administrator.
 - **Phase 3 (leave & attendance) — done.** Delivered ahead of documents/self-service because payroll depends on loss-of-pay days. Migration `0003_leave_attendance` (rollback: `npm run db:rollback` drops the new tables and columns; leave and attendance data would be lost, so take a backup first). Ledger and attendance rules covered by `leave-attendance.test.ts`.
+- **Phase 4 (payroll & compensation) — done.** Migration `0004_payroll` (rollback drops all compensation and payroll tables — back up first). No statutory rates are shipped: the demo company receives clearly labelled, unverified sample rules, and approval of a payroll that uses unverified rules is refused for any non-demo company. Covered by `payroll.test.ts` (engine rounding, proration, ceilings, slabs, separation of duties, immutability triggers, field-level access, export permissions).
 
 ## 6. Known limitations
 
 - Invitations and password resets produce one-time links for an administrator to share; no email is sent.
 - Employment changes take effect on the day they are saved. Future-dated (effective-dated) changes are not modelled yet.
-- Salary and compensation data are intentionally **not** stored yet. They arrive with the payroll phase and its own access controls.
+- Income tax (TDS) is not computed. It is entered per employee per run as an adjustment, because the correct amount depends on regime choice, declarations and projections that must be confirmed by a qualified person.
+- A compensation revision that takes effect mid-month is applied to the whole month, with a warning on the run; the difference must be added as an adjustment. Automatic arrears are not calculated.
+- Statutory rules support PF, ESI and slab-based professional tax only. Gratuity, bonus, LWF and multi-country payroll are not modelled.
+- PeopleOS never transfers money. The bank file is a CSV for the payroll team to upload to their bank after review.
 - Self-service profile edits by employees are not enabled yet. Only company-scoped HR roles edit employee records.
 - Attendance check-in is web-only and records time and IP. There is no geofencing, device or biometric integration.
 - Leave approval is single-level (reporting manager, else HR). Multi-level approval chains are not configurable yet.

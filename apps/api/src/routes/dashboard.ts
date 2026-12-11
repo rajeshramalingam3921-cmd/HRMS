@@ -113,7 +113,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       byBranch: byBranch.map((r) => ({ id: r.id, name: r.name, count: r.count })),
       byEmploymentType: byType.map((r) => ({ type: r.employment_type, count: r.count })),
       movement,
-      unavailableModules: ['payroll', 'recruitment'],
+      unavailableModules: ['recruitment'],
     };
   });
 }

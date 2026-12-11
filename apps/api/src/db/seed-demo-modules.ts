@@ -9,7 +9,7 @@ import { computeMetrics, ruleOf } from '../lib/attendance.js';
 import { addDays, localParts, weekday, zonedToUtc } from '../lib/calendar.js';
 import { runAllocations } from '../lib/leave.js';
 
-export async function seedDemoModules(db: DB) {
+export async function seedDemoModules(db: DB, encrypt: (plain: string) => string) {
   const company = await db.selectFrom('companies').select(['id', 'timezone', 'is_demo']).where('code', '=', 'DEMO').executeTakeFirst();
   if (!company?.is_demo) throw new Error('Demo company not found (or not flagged as demo). Nothing was changed.');
   const cid = company.id;
@@ -98,6 +98,48 @@ export async function seedDemoModules(db: DB) {
     }
     if (rows.length) await db.insertInto('attendance_records').values(rows).execute();
     done.push(`${rows.length} sample attendance records`);
+  }
+  // ---- Payroll: components, sample compensation, bank details and UNVERIFIED sample statutory rules
+  if (!(await db.selectFrom('salary_components').select('id').where('company_id', '=', cid).executeTakeFirst())) {
+    const comps = await db.insertInto('salary_components').values([
+      { company_id: cid, code: 'BASIC', name: 'Basic salary', kind: 'EARNING', is_pf_wage: true, sort_order: 10 },
+      { company_id: cid, code: 'HRA', name: 'House rent allowance', kind: 'EARNING', sort_order: 20 },
+      { company_id: cid, code: 'SPECIAL', name: 'Special allowance', kind: 'EARNING', sort_order: 30 },
+    ]).returning(['id', 'code']).execute();
+    const id = (c: string) => comps.find((x) => x.code === c)!.id;
+    const payEmps = await db.selectFrom('employees').select(['id', 'date_of_joining', 'employee_code'])
+      .where('company_id', '=', cid).where('status', '<>', 'EXITED').orderBy('employee_code').execute();
+    for (const [i, e] of payEmps.entries()) {
+      const monthlyRupees = 18_000 + ((i * 7919) % 160) * 1_000; // ₹18,000 – ₹1,77,000 a month (sample)
+      const basic = Math.round(monthlyRupees * 0.5);
+      const hra = Math.round(monthlyRupees * 0.2);
+      const special = monthlyRupees - basic - hra;
+      const rev = await db.insertInto('compensation_revisions').values({
+        company_id: cid, employee_id: e.id, effective_from: e.date_of_joining, annual_ctc_paise: monthlyRupees * 12 * 100, reason: 'Sample structure (demo data)',
+      }).returning('id').executeTakeFirstOrThrow();
+      await db.insertInto('compensation_lines').values([
+        { company_id: cid, revision_id: rev.id, component_id: id('BASIC'), monthly_paise: basic * 100 },
+        { company_id: cid, revision_id: rev.id, component_id: id('HRA'), monthly_paise: hra * 100 },
+        { company_id: cid, revision_id: rev.id, component_id: id('SPECIAL'), monthly_paise: special * 100 },
+      ]).execute();
+      if (i % 5 !== 4) { // a few left without bank details so the bank file shows what is missing
+        const acct = `90000000${String(i).padStart(4, '0')}`;
+        await db.insertInto('employee_payment_details').values({
+          employee_id: e.id, company_id: cid, account_holder: 'Sample account holder', account_number_enc: encrypt(acct), account_last4: acct.slice(-4),
+          ifsc: 'DEMO0000001', bank_name: 'Sample Bank (demo)',
+        }).execute();
+      }
+    }
+    const note = 'Illustrative sample values for the demo company. NOT verified — check against the official notification before any real use.';
+    await db.insertInto('statutory_rules').values([
+      { company_id: cid, kind: 'PF', jurisdiction: 'IN', effective_from: '2020-01-01', notes: note,
+        params: JSON.stringify({ employeeRate: 1200, employerRate: 1200, wageCeiling: 1_500_000, roundTo: 'RUPEE' }) },
+      { company_id: cid, kind: 'ESI', jurisdiction: 'IN', effective_from: '2020-01-01', notes: note,
+        params: JSON.stringify({ employeeRate: 75, employerRate: 325, grossCeiling: 2_100_000, roundTo: 'PAISE' }) },
+      { company_id: cid, kind: 'PT', jurisdiction: 'Karnataka', effective_from: '2020-01-01', notes: note,
+        params: JSON.stringify({ slabs: [{ upTo: 2_499_900, amount: 0 }, { upTo: null, amount: 20_000 }], roundTo: 'RUPEE' }) },
+    ]).execute();
+    done.push(`payroll setup and sample compensation for ${payEmps.length} employees`);
   }
   return done;
 }

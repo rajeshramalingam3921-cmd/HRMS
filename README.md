@@ -6,7 +6,7 @@ An enterprise HRMS for businesses in India, designed to expand internationally. 
 secure multi-tenant authentication, role-based access control, company structure, Employee 360 records,
 an executive dashboard computed from real data, and an append-only audit trail.
 
-> Status: **Phases 1–3 delivered (foundation, security & admin, leave & attendance).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> Status: **Phases 1–4 delivered (foundation, security & admin, leave & attendance, payroll).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
 > for the audit, the phased roadmap and known limitations.
 
 ## What works today
@@ -26,9 +26,11 @@ an executive dashboard computed from real data, and an append-only audit trail.
 | Notifications | In-app notifications for approvals and decisions (no email or SMS is sent) |
 | Leave | Configurable leave types (paid/unpaid, annual or monthly accrual, carry-forward caps, half days, negative balance); append-only balance ledger; idempotent allocation runs with proration and year-end carry-forward/lapse; holidays and work week; apply with live day-count preview; overlap prevention in the database; approvals within scope (never your own); cancellation credits back; team calendar |
 | Attendance | Shifts with grace and half/full-day thresholds; web check-in/out (time + IP only — no location or biometric verification); daily status built from records, leave, holidays and weekly offs; corrections with approval (previous times kept in the audit log); team summaries |
+| Compensation | Salary components; effective-dated, append-only compensation revisions; encrypted bank details (last four digits shown); pay visible only to compensation roles and the employee; nobody edits their own pay |
+| Payroll | Money in integer paise end to end; statutory rules (PF, ESI, professional tax) are company data with jurisdiction, effective dates, source reference and second-person verification — none are built in; runs go draft → calculated → approved (by someone other than the calculator) → locked; database triggers make approved/locked calculations immutable; loss of pay from unpaid leave or attendance; one-time adjustments (TDS, bonus, arrears); per-line calculation ledger; payslips; register and bank-transfer CSV exports (formula-injection safe, audited) |
 | UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
 
-Modules listed under "Planned modules" in the sidebar (recruitment, payroll, …) open a page
+Modules listed under "Planned modules" in the sidebar (recruitment, performance, …) open a page
 that says they are not enabled yet. They show no data.
 
 ## Stack

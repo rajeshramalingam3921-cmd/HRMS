@@ -15,6 +15,7 @@ import type { EmployeeStatus, EmploymentType, Role } from '@peopleos/shared';
 import { hashPassword } from '../auth/password.js';
 import { createDb, type DB } from './index.js';
 import { seedDemoModules } from './seed-demo-modules.js';
+import { Encryptor } from '../lib/crypto.js';
 
 const FIRST = ['Aarav', 'Diya', 'Vihaan', 'Ananya', 'Arjun', 'Isha', 'Kabir', 'Meera', 'Rohan', 'Saanvi', 'Aditya', 'Kavya',
   'Ishaan', 'Priya', 'Nikhil', 'Riya', 'Karthik', 'Lakshmi', 'Siddharth', 'Neha', 'Varun', 'Pooja', 'Rahul', 'Sneha',
@@ -178,7 +179,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } else {
       console.log('Demo company already exists; core demo data left unchanged.');
     }
-    const added = await seedDemoModules(db);
+    const key = process.env.DATA_ENCRYPTION_KEY;
+    if (!key) throw new Error('DATA_ENCRYPTION_KEY is required to seed encrypted sample bank details.');
+    const enc = new Encryptor(key);
+    const added = await seedDemoModules(db, (p) => enc.encrypt(p));
     console.log(added.length ? `Demo module data added: ${added.join(', ')}.` : 'Demo module data already present.');
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);

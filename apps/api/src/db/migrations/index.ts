@@ -2,6 +2,7 @@ import type { Migration, MigrationProvider } from 'kysely/migration';
 import * as m0001 from './0001_foundation.js';
 import * as m0002 from './0002_security_admin.js';
 import * as m0003 from './0003_leave_attendance.js';
+import * as m0004 from './0004_payroll.js';
 
 /**
  * Migrations are registered explicitly (rather than read from disk) so they
@@ -12,6 +13,7 @@ const migrations: Record<string, Migration> = {
   '0001_foundation': m0001,
   '0002_security_admin': m0002,
   '0003_leave_attendance': m0003,
+  '0004_payroll': m0004,
 };
 
 export const migrationProvider: MigrationProvider = {

@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Clock, Lock, Pencil, UserX } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type EmployeeDetail, type TimelineEvent } from '@peopleos/shared';
 import { api, ApiError } from '../lib/api';
+import { useAuth } from '../lib/auth';
+import { CompensationPanel } from '../components/CompensationPanel';
 import { formatDate, formatDateTime, humanize, initials } from '../lib/format';
 import { StatusBadge } from '../components/StatusBadge';
 import { Button } from '../components/ui/Button';
@@ -20,14 +22,16 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const TABS = ['overview', 'personal', 'timeline'] as const;
+const TABS = ['overview', 'personal', 'timeline', 'compensation'] as const;
 type Tab = (typeof TABS)[number];
-const TAB_LABELS: Record<Tab, string> = { overview: 'Overview', personal: 'Personal details', timeline: 'Timeline' };
+const TAB_LABELS: Record<Tab, string> = { overview: 'Overview', personal: 'Personal details', timeline: 'Timeline', compensation: 'Compensation' };
 
 export function EmployeeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
+  const { can, me } = useAuth();
+  const tabs = TABS.filter((t) => t !== 'compensation' || can('compensation.read') || me?.employeeId === id);
   const { data: e, isPending, error } = useQuery({ queryKey: ['employee', id], queryFn: () => api<EmployeeDetail>(`/api/employees/${id}`) });
   const timeline = useQuery({
     queryKey: ['employee', id, 'timeline'],
@@ -71,13 +75,13 @@ export function EmployeeDetailPage() {
           </dl>
         </div>
         <div role="tablist" aria-label="Employee sections" className="flex gap-1 border-t border-line px-3">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button key={t} role="tab" type="button" id={`tab-${t}`} aria-selected={tab === t} aria-controls={`panel-${t}`}
               onClick={() => setTab(t)}
               onKeyDown={(ev) => {
-                const i = TABS.indexOf(t);
+                const i = tabs.indexOf(t);
                 if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
-                  const n = TABS[(i + (ev.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]!;
+                  const n = tabs[(i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]!;
                   setTab(n); document.getElementById(`tab-${n}`)?.focus();
                 }
               }}
@@ -152,6 +156,8 @@ export function EmployeeDetailPage() {
         ) : (
           <Card><EmptyState icon={Lock} title="Restricted information" description="Your role does not include access to this employee's personal details." /></Card>
         ))}
+
+        {tab === 'compensation' && <CompensationPanel employeeId={e.id} employeeName={e.fullName} />}
 
         {tab === 'timeline' && (
           <Card>

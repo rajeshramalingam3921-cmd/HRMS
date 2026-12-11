@@ -17,6 +17,8 @@ import { userRoutes } from './routes/users.js';
 import { notificationRoutes } from './routes/notifications.js';
 import { leaveRoutes } from './routes/leave.js';
 import { attendanceRoutes } from './routes/attendance.js';
+import { compensationRoutes } from './routes/compensation.js';
+import { payrollRoutes } from './routes/payroll.js';
 import { Encryptor } from './lib/crypto.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
@@ -92,5 +94,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   await app.register(notificationRoutes);
   await app.register(leaveRoutes);
   await app.register(attendanceRoutes);
+  await app.register(compensationRoutes);
+  await app.register(payrollRoutes);
   return app;
 }

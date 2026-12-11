@@ -358,3 +358,137 @@ export interface CalendarEntry {
   employeeId?: string;
   halfDay?: boolean;
 }
+
+// ---------------- Phase 4: compensation & payroll (all money in integer paise) ----------------
+export interface SalaryComponent {
+  id: string; code: string; name: string; kind: 'EARNING' | 'DEDUCTION';
+  isPfWage: boolean; isTaxable: boolean; prorate: boolean; sortOrder: number; isActive: boolean;
+}
+
+export interface CompensationRevision {
+  id: string;
+  effectiveFrom: string;
+  annualCtc: number;
+  reason: string;
+  createdBy: string | null;
+  createdAt: string;
+  lines: { componentId: string; code: string; name: string; kind: 'EARNING' | 'DEDUCTION'; monthly: number }[];
+}
+
+export interface PaymentDetails {
+  accountHolder: string;
+  accountMasked: string;
+  ifsc: string;
+  bankName: string | null;
+  updatedAt: string;
+}
+
+export interface EmployeeCompensation {
+  revisions: CompensationRevision[];
+  current: CompensationRevision | null;
+  paymentDetails: PaymentDetails | null;
+  canManage: boolean;
+}
+
+export interface StatutoryRule {
+  id: string;
+  kind: 'PF' | 'ESI' | 'PT';
+  jurisdiction: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  /** Stored form: rates in basis points, amounts in paise. */
+  params: Record<string, unknown>;
+  sourceReference: string | null;
+  verificationStatus: 'UNVERIFIED' | 'VERIFIED';
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  notes: string | null;
+  createdBy: string | null;
+}
+
+export type PayrollRunStatus = 'DRAFT' | 'CALCULATED' | 'APPROVED' | 'LOCKED' | 'CANCELLED';
+
+export interface PayrollRunSummary {
+  id: string;
+  period: string;
+  status: PayrollRunStatus;
+  lopSource: 'ATTENDANCE' | 'LEAVE_ONLY';
+  employeeCount: number;
+  gross: number;
+  deductions: number;
+  net: number;
+  employer: number;
+  usesUnverifiedRules: boolean;
+  warnings: string[];
+  createdBy: string | null;
+  calculatedBy: string | null;
+  calculatedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  lockedBy: string | null;
+  lockedAt: string | null;
+  createdAt: string;
+}
+
+export interface PayrollRunEmployee {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string; departmentName: string | null };
+  daysInPeriod: number;
+  employedDays: number;
+  lopDays: number;
+  payableDays: number;
+  gross: number;
+  deductions: number;
+  net: number;
+  employer: number;
+  warnings: string[];
+}
+
+export interface PayrollAdjustment {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string };
+  kind: 'EARNING' | 'DEDUCTION';
+  code: string;
+  label: string;
+  amount: number;
+  isTaxable: boolean;
+  note: string | null;
+}
+
+export interface PayrollRunDetail {
+  run: PayrollRunSummary;
+  isDemoCompany: boolean;
+  employees: PayrollRunEmployee[];
+  adjustments: PayrollAdjustment[];
+  canRun: boolean;
+  canApprove: boolean;
+}
+
+export interface PayrollLine {
+  seq: number;
+  kind: 'EARNING' | 'DEDUCTION' | 'EMPLOYER';
+  code: string;
+  label: string;
+  amount: number;
+  basis: Record<string, unknown>;
+}
+
+export interface Payslip {
+  id: string;
+  period: string;
+  status: PayrollRunStatus;
+  company: { name: string; legalName: string | null; isDemo: boolean };
+  employee: { fullName: string; employeeCode: string; designation: string | null; department: string | null; dateOfJoining: string };
+  daysInPeriod: number;
+  payableDays: number;
+  lopDays: number;
+  gross: number;
+  deductions: number;
+  net: number;
+  employer: number;
+  lines: PayrollLine[];
+  usesUnverifiedRules: boolean;
+  bankAccountMasked: string | null;
+}
+
+export interface PayslipListItem { id: string; period: string; net: number; gross: number; lockedAt: string | null }
