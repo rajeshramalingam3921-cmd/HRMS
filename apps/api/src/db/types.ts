@@ -16,6 +16,7 @@ export interface CompaniesTable {
   timezone: Generated<string>;
   currency: Generated<string>;
   is_demo: Generated<boolean>;
+  weekly_off_days: Generated<number[]>;
   status: Generated<'ACTIVE' | 'SUSPENDED'>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
@@ -126,6 +127,7 @@ export interface EmployeesTable {
   city: string | null;
   state: string | null;
   postal_code: string | null;
+  shift_id: Generated<string | null>;
   version: Generated<number>;
   created_by: string | null;
   updated_by: string | null;
@@ -201,6 +203,120 @@ export interface NotificationsTable {
   created_at: Generated<Date>;
 }
 
+/** NUMERIC columns arrive as strings from pg; convert explicitly where needed. */
+type Numeric = ColumnType<string, string | number, string | number>;
+
+export interface HolidaysTable {
+  id: Generated<string>;
+  company_id: string;
+  branch_id: string | null;
+  date: DateCol;
+  name: string;
+  is_optional: Generated<boolean>;
+  created_at: Generated<Date>;
+}
+
+export interface LeaveTypesTable {
+  id: Generated<string>;
+  company_id: string;
+  code: string;
+  name: string;
+  is_paid: Generated<boolean>;
+  annual_entitlement: Numeric;
+  accrual: 'ANNUAL' | 'MONTHLY' | 'NONE';
+  carry_forward_max: Numeric;
+  allow_half_day: Generated<boolean>;
+  allow_negative: Generated<boolean>;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface LeaveRequestsTable {
+  id: Generated<string>;
+  company_id: string;
+  employee_id: string;
+  leave_type_id: string;
+  start_date: DateCol;
+  end_date: DateCol;
+  half_day: 'FIRST_HALF' | 'SECOND_HALF' | null;
+  days: Numeric;
+  reason: string | null;
+  status: Generated<LeaveStatus>;
+  requested_by: string | null;
+  decided_by: string | null;
+  decided_at: NullableTimestamp;
+  decision_note: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface LeaveLedgerTable {
+  id: Generated<string>;
+  company_id: string;
+  employee_id: string;
+  leave_type_id: string;
+  year: number;
+  kind: 'GRANT' | 'ACCRUAL' | 'CARRY_FORWARD' | 'LAPSE' | 'ADJUSTMENT' | 'APPLICATION' | 'CANCELLATION';
+  period: string | null;
+  amount: Numeric;
+  request_id: string | null;
+  note: string | null;
+  created_by: string | null;
+  created_at: Generated<Date>;
+}
+
+export interface ShiftsTable {
+  id: Generated<string>;
+  company_id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  grace_minutes: Generated<number>;
+  half_day_minutes: Generated<number>;
+  full_day_minutes: Generated<number>;
+  is_default: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface AttendanceRecordsTable {
+  id: Generated<string>;
+  company_id: string;
+  employee_id: string;
+  date: DateCol;
+  check_in: NullableTimestamp;
+  check_out: NullableTimestamp;
+  source: Generated<'WEB' | 'MANUAL' | 'DEVICE'>;
+  check_in_ip: string | null;
+  check_out_ip: string | null;
+  worked_minutes: Generated<number>;
+  late_minutes: Generated<number>;
+  early_leave_minutes: Generated<number>;
+  overtime_minutes: Generated<number>;
+  status: Generated<'IN_PROGRESS' | 'PRESENT' | 'HALF_DAY' | 'ABSENT'>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export interface AttendanceRegularizationsTable {
+  id: Generated<string>;
+  company_id: string;
+  employee_id: string;
+  date: DateCol;
+  check_in: Timestamp;
+  check_out: Timestamp;
+  reason: string;
+  status: Generated<LeaveStatus>;
+  requested_by: string | null;
+  decided_by: string | null;
+  decided_at: NullableTimestamp;
+  decision_note: string | null;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -216,6 +332,13 @@ export interface Database {
   login_challenges: LoginChallengesTable;
   password_reset_tokens: PasswordResetTokensTable;
   notifications: NotificationsTable;
+  holidays: HolidaysTable;
+  leave_types: LeaveTypesTable;
+  leave_requests: LeaveRequestsTable;
+  leave_ledger: LeaveLedgerTable;
+  shifts: ShiftsTable;
+  attendance_records: AttendanceRecordsTable;
+  attendance_regularizations: AttendanceRegularizationsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

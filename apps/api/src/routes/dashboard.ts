@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { DashboardSummary } from '@peopleos/shared';
 import { requirePermission } from '../auth/plugin.js';
 import { employeeScopeFilter } from '../auth/scope.js';
+import { loadCalendar, localParts, nonWorkingReason } from '../lib/calendar.js';
 
 /**
  * Every number here is computed from the database within the caller's
@@ -59,8 +60,47 @@ export async function dashboardRoutes(app: FastifyInstance) {
       ])
       .orderBy('m.month').execute();
 
+    // Today's attendance (only for roles that can read attendance).
+    let today: DashboardSummary['today'] = null;
+    const canAttendance = ['attendance.read', 'attendance.approve', 'attendance.manage'].some((p) => auth.permissions.has(p as never));
+    if (canAttendance) {
+      const company = await db.selectFrom('companies').select('timezone').where('id', '=', auth.companyId).executeTakeFirstOrThrow();
+      const date = localParts(company.timezone).date;
+      const cal = await loadCalendar(db, auth.companyId, date, date, null);
+      const reason = nonWorkingReason(cal, date);
+      const t = await scoped()
+        .leftJoin('attendance_records as a', (j) => j.onRef('a.employee_id', '=', 'e.id').on('a.date', '=', date))
+        .select([
+          sql<number>`count(*) FILTER (WHERE a.check_in IS NOT NULL)::int`.as('present'),
+          sql<number>`count(*) FILTER (WHERE a.late_minutes > 0)::int`.as('late'),
+          sql<number>`count(*) FILTER (WHERE a.check_in IS NULL AND EXISTS (SELECT 1 FROM leave_requests r WHERE r.employee_id = e.id
+            AND r.status = 'APPROVED' AND r.start_date <= ${date} AND r.end_date >= ${date}))::int`.as('on_leave'),
+          sql<number>`count(*) FILTER (WHERE a.check_in IS NULL AND NOT EXISTS (SELECT 1 FROM leave_requests r WHERE r.employee_id = e.id
+            AND r.status = 'APPROVED' AND r.start_date <= ${date} AND r.end_date >= ${date}))::int`.as('missing'),
+        ])
+        .where('e.status', 'in', ['ACTIVE', 'PROBATION', 'NOTICE_PERIOD']).where('e.date_of_joining', '<=', date)
+        .executeTakeFirstOrThrow();
+      today = { date, isWorkingDay: !reason, nonWorkingReason: reason, present: t.present, late: t.late, onLeave: t.on_leave, notCheckedIn: reason ? 0 : t.missing };
+    }
+
+    // Requests waiting for this user's decision.
+    const pendingFor = async (table: 'leave_requests' | 'attendance_regularizations', approve: 'leave.approve' | 'attendance.approve', manage: 'leave.manage' | 'attendance.manage') => {
+      if (!auth.permissions.has(approve) && !auth.permissions.has(manage)) return 0;
+      let q = db.selectFrom(`${table} as r` as 'leave_requests as r').innerJoin('employees as e', 'e.id', 'r.employee_id')
+        .select(sql<number>`count(*)::int`.as('n')).where('r.company_id', '=', auth.companyId).where('r.status', '=', 'PENDING');
+      if (!auth.permissions.has(manage)) q = q.where(employeeScopeFilter(auth));
+      if (auth.employeeId) q = q.where('r.employee_id', '<>', auth.employeeId);
+      return (await q.executeTakeFirstOrThrow()).n;
+    };
+    const pendingApprovals = {
+      leave: await pendingFor('leave_requests', 'leave.approve', 'leave.manage'),
+      attendance: await pendingFor('attendance_regularizations', 'attendance.approve', 'attendance.manage'),
+    };
+
     return {
       asOf: new Date().toISOString(),
+      today,
+      pendingApprovals,
       scope: auth.employeeScope ?? 'self',
       headcount: {
         total: counts.total, active: counts.active, probation: counts.probation, noticePeriod: counts.notice,
@@ -73,7 +113,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       byBranch: byBranch.map((r) => ({ id: r.id, name: r.name, count: r.count })),
       byEmploymentType: byType.map((r) => ({ type: r.employment_type, count: r.count })),
       movement,
-      unavailableModules: ['attendance', 'leave', 'payroll', 'recruitment'],
+      unavailableModules: ['payroll', 'recruitment'],
     };
   });
 }

@@ -19,6 +19,8 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Dashboard', to: '/', icon: LayoutDashboard, permission: 'dashboard.read' },
       { label: 'Employees', to: '/employees', icon: Users, permission: 'employee.read' },
+      { label: 'Leave', to: '/leave', icon: CalendarDays },
+      { label: 'Attendance', to: '/attendance', icon: CalendarCheck },
       { label: 'Organization', to: '/organization', icon: Network, permission: 'org.read' },
       { label: 'Audit log', to: '/audit', icon: ScrollText, permission: 'audit.read' },
     ],
@@ -34,8 +36,6 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Recruitment', to: '/modules/recruitment', icon: BriefcaseBusiness, planned: true },
       { label: 'Onboarding', to: '/modules/onboarding', icon: ClipboardList, planned: true },
-      { label: 'Attendance', to: '/modules/attendance', icon: CalendarCheck, planned: true },
-      { label: 'Leave', to: '/modules/leave', icon: CalendarDays, planned: true },
       { label: 'Payroll', to: '/modules/payroll', icon: Wallet, planned: true },
       { label: 'Performance', to: '/modules/performance', icon: Target, planned: true },
       { label: 'Learning', to: '/modules/learning', icon: GraduationCap, planned: true },

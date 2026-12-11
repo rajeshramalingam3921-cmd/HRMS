@@ -185,3 +185,103 @@ export const userUpdateSchema = z.object({
   membershipStatus: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   employeeId: optionalUuid,
 });
+
+// ---------------- Leave ----------------
+export const HALF_DAYS = ['FIRST_HALF', 'SECOND_HALF'] as const;
+export const LEAVE_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] as const;
+export type LeaveStatusValue = (typeof LEAVE_STATUSES)[number];
+export const LEAVE_STATUS_LABELS: Record<LeaveStatusValue, string> = {
+  PENDING: 'Pending', APPROVED: 'Approved', REJECTED: 'Rejected', CANCELLED: 'Cancelled',
+};
+export const ACCRUAL_TYPES = ['ANNUAL', 'MONTHLY', 'NONE'] as const;
+
+const leaveTypeFields = {
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{1,12}$/, 'Up to 12 letters, numbers, - or _'),
+  name: trimmed(80),
+  isPaid: z.boolean(),
+  annualEntitlement: z.number().min(0).max(366).multipleOf(0.5),
+  accrual: z.enum(ACCRUAL_TYPES),
+  carryForwardMax: z.number().min(0).max(366).multipleOf(0.5),
+  allowHalfDay: z.boolean(),
+  allowNegative: z.boolean(),
+  isActive: z.boolean(),
+};
+export const leaveTypeCreateSchema = z.object({
+  ...leaveTypeFields,
+  isPaid: leaveTypeFields.isPaid.default(true),
+  accrual: leaveTypeFields.accrual.default('ANNUAL'),
+  carryForwardMax: leaveTypeFields.carryForwardMax.default(0),
+  allowHalfDay: leaveTypeFields.allowHalfDay.default(true),
+  allowNegative: leaveTypeFields.allowNegative.default(false),
+  isActive: leaveTypeFields.isActive.default(true),
+});
+export const leaveTypeUpdateSchema = z.object(leaveTypeFields).partial();
+
+export const holidaySchema = z.object({
+  date: isoDate,
+  name: trimmed(120),
+  branchId: optionalUuid,
+  isOptional: z.boolean().default(false),
+});
+
+export const leaveApplySchema = z.object({
+  leaveTypeId: z.uuid(),
+  startDate: isoDate,
+  endDate: isoDate,
+  halfDay: z.enum(HALF_DAYS).nullable().optional(),
+  reason: optionalText(500),
+  /** HR may apply on behalf of an employee (requires leave.manage). */
+  employeeId: z.uuid().optional(),
+}).superRefine((v, ctx) => {
+  if (v.endDate < v.startDate) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'End date cannot be before start date' });
+  if (v.halfDay && v.startDate !== v.endDate) ctx.addIssue({ code: 'custom', path: ['halfDay'], message: 'Half day applies to a single date' });
+  if (v.startDate.slice(0, 4) !== v.endDate.slice(0, 4)) ctx.addIssue({ code: 'custom', path: ['endDate'], message: 'Split leave that crosses a calendar year into two requests' });
+});
+
+export const decisionSchema = z.object({ note: optionalText(500) });
+
+export const leaveAdjustmentSchema = z.object({
+  employeeId: z.uuid(),
+  leaveTypeId: z.uuid(),
+  year: z.number().int().min(2000).max(2200),
+  amount: z.number().min(-366).max(366).multipleOf(0.5).refine((v) => v !== 0, 'Cannot be zero'),
+  note: trimmed(300),
+});
+
+export const allocationRunSchema = z.object({ year: z.number().int().min(2000).max(2200) });
+
+// ---------------- Attendance ----------------
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM (24-hour)');
+const shiftFields = {
+  name: trimmed(60),
+  startTime: hhmm,
+  endTime: hhmm,
+  graceMinutes: z.number().int().min(0).max(240),
+  halfDayMinutes: z.number().int().min(30).max(1440),
+  fullDayMinutes: z.number().int().min(60).max(1440),
+  isDefault: z.boolean(),
+};
+export const shiftCreateSchema = z.object({
+  ...shiftFields,
+  graceMinutes: shiftFields.graceMinutes.default(10),
+  halfDayMinutes: shiftFields.halfDayMinutes.default(240),
+  fullDayMinutes: shiftFields.fullDayMinutes.default(480),
+  isDefault: shiftFields.isDefault.default(false),
+});
+export const shiftUpdateSchema = z.object(shiftFields).partial();
+
+export const regularizationSchema = z.object({
+  date: isoDate,
+  checkIn: hhmm,
+  checkOut: hhmm,
+  reason: trimmed(500),
+}).refine((v) => v.checkOut > v.checkIn, { path: ['checkOut'], message: 'Check-out must be after check-in' });
+
+export const dateRangeQuerySchema = z.object({
+  from: isoDate,
+  to: isoDate,
+  employeeId: z.uuid().optional(),
+}).refine((v) => v.to >= v.from, { path: ['to'], message: 'End before start' })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86400000 <= 92, { path: ['to'], message: 'Range is limited to 93 days' });
+
+export const weeklyOffSchema = z.object({ weeklyOffDays: z.array(z.number().int().min(0).max(6)).max(6) });

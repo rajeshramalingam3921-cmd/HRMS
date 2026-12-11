@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, RefreshCw, Table2, UserMinus, UserPlus, Users, Wallet, type LucideIcon,
+  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, RefreshCw, Table2, UserMinus, UserPlus, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type DashboardSummary } from '@peopleos/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { formatDateTime, formatNumber, monthLabel } from '../lib/format';
+import { formatDate, formatDateTime, formatNumber, monthLabel } from '../lib/format';
 import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Alert, EmptyState, Skeleton } from '../components/ui/Feedback';
@@ -129,8 +129,6 @@ function MovementChart({ data }: { data: DashboardSummary['movement'] }) {
 }
 
 const MODULE_INFO: Record<string, { label: string; icon: LucideIcon; to: string }> = {
-  attendance: { label: 'Attendance', icon: CalendarCheck, to: '/modules/attendance' },
-  leave: { label: 'Leave', icon: CalendarDays, to: '/modules/leave' },
   payroll: { label: 'Payroll', icon: Wallet, to: '/modules/payroll' },
   recruitment: { label: 'Recruitment', icon: BriefcaseBusiness, to: '/modules/recruitment' },
 };
@@ -167,6 +165,42 @@ export function DashboardPage() {
             <Stat label="Probation ending (30 days)" value={data.probationEnding30Days} icon={CalendarCheck} to="/employees?status=PROBATION"
               sub={`${formatNumber(data.headcount.inactive)} inactive · ${formatNumber(data.headcount.exited)} exited`} />
           </div>
+
+          {(data.today || data.pendingApprovals.leave + data.pendingApprovals.attendance > 0) && (
+            <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+              {data.today ? (
+                <Card>
+                  <CardHeader title={`Attendance today · ${formatDate(data.today.date)}`}
+                    description={data.today.isWorkingDay ? 'Live check-ins for people in your scope' : `Not a working day (${data.today.nonWorkingReason})`}
+                    actions={<Link to="/attendance?tab=team" className="text-[13px] text-muted hover:text-ink hover:underline">Team view</Link>} />
+                  <dl className="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
+                    {([['Checked in', data.today.present], ['Late', data.today.late], ['On leave', data.today.onLeave], ['Not checked in', data.today.notCheckedIn]] as const).map(([l, n]) => (
+                      <div key={l} className="bg-surface p-4">
+                        <dt className="text-[13px] text-muted">{l}</dt>
+                        <dd className="mt-1 text-xl font-semibold tabular-nums">{formatNumber(n)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </Card>
+              ) : <div />}
+              <Card>
+                <CardHeader title="Waiting for your approval" />
+                <ul className="divide-y divide-line">
+                  {([['Leave requests', data.pendingApprovals.leave, '/leave?tab=approvals', CalendarDays], ['Attendance corrections', data.pendingApprovals.attendance, '/attendance?tab=approvals', Clock]] as const).map(([l, n, to, Icon]) => (
+                    <li key={l}>
+                      <Link to={to} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-surface-2">
+                        <Icon className="size-4 text-muted" aria-hidden />
+                        <span className="flex-1">{l}</span>
+                        <span className={`tabular-nums ${n ? 'font-semibold text-ink' : 'text-muted'}`}>{formatNumber(n)}</span>
+                        <ArrowRight className="size-3.5 text-muted" aria-hidden />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                {data.pendingApprovals.leave + data.pendingApprovals.attendance === 0 && <p className="flex items-center gap-2 px-4 pb-3 text-xs text-muted"><Inbox className="size-3.5" aria-hidden />All caught up</p>}
+              </Card>
+            </div>
+          )}
 
           <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
             <MovementChart data={data.movement} />

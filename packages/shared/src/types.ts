@@ -151,6 +151,16 @@ export interface DashboardSummary {
   byBranch: { id: string | null; name: string; count: number }[];
   byEmploymentType: { type: EmploymentType; count: number }[];
   movement: { month: string; joiners: number; exits: number }[];
+  today: {
+    date: string;
+    isWorkingDay: boolean;
+    nonWorkingReason: string | null;
+    present: number;
+    late: number;
+    onLeave: number;
+    notCheckedIn: number;
+  } | null;
+  pendingApprovals: { leave: number; attendance: number };
   /** Modules whose data does not exist yet. The UI shows these as not enabled rather than inventing numbers. */
   unavailableModules: string[];
 }
@@ -214,4 +224,137 @@ export interface NotificationItem {
   link: string | null;
   readAt: string | null;
   createdAt: string;
+}
+
+export interface LeaveType {
+  id: string;
+  code: string;
+  name: string;
+  isPaid: boolean;
+  annualEntitlement: number;
+  accrual: 'ANNUAL' | 'MONTHLY' | 'NONE';
+  carryForwardMax: number;
+  allowHalfDay: boolean;
+  allowNegative: boolean;
+  isActive: boolean;
+}
+
+export interface LeaveBalance {
+  leaveTypeId: string;
+  code: string;
+  name: string;
+  isPaid: boolean;
+  credited: number;
+  used: number;
+  pending: number;
+  /** credited − used (ledger balance) − pending */
+  available: number;
+}
+
+export interface LeaveRequestItem {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string };
+  leaveType: { id: string; code: string; name: string };
+  startDate: string;
+  endDate: string;
+  halfDay: 'FIRST_HALF' | 'SECOND_HALF' | null;
+  days: number;
+  reason: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  canDecide: boolean;
+  canCancel: boolean;
+}
+
+export interface LeaveLedgerEntry {
+  id: string;
+  kind: string;
+  amount: number;
+  period: string | null;
+  note: string | null;
+  createdAt: string;
+  leaveTypeCode: string;
+}
+
+export interface Holiday {
+  id: string;
+  date: string;
+  name: string;
+  branchId: string | null;
+  branchName: string | null;
+  isOptional: boolean;
+}
+
+export interface LeavePreview {
+  days: number;
+  available: number | null;
+  excludedDates: { date: string; reason: string }[];
+}
+
+export interface Shift {
+  id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  graceMinutes: number;
+  halfDayMinutes: number;
+  fullDayMinutes: number;
+  isDefault: boolean;
+}
+
+export type DayStatus = 'PRESENT' | 'HALF_DAY' | 'ABSENT' | 'IN_PROGRESS' | 'LEAVE' | 'HALF_DAY_LEAVE' | 'HOLIDAY' | 'WEEKLY_OFF' | 'UPCOMING';
+
+export interface AttendanceDay {
+  date: string;
+  status: DayStatus;
+  checkIn: string | null;
+  checkOut: string | null;
+  workedMinutes: number;
+  lateMinutes: number;
+  earlyLeaveMinutes: number;
+  overtimeMinutes: number;
+  note: string | null;
+}
+
+export interface AttendanceToday {
+  date: string;
+  timezone: string;
+  shift: Shift | null;
+  record: AttendanceDay | null;
+  isWorkingDay: boolean;
+  nonWorkingReason: string | null;
+}
+
+export interface AttendanceSummaryRow {
+  employee: { id: string; fullName: string; employeeCode: string; departmentName: string | null };
+  present: number;
+  halfDay: number;
+  absent: number;
+  leave: number;
+  late: number;
+  workedMinutes: number;
+}
+
+export interface RegularizationItem {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string };
+  date: string;
+  checkIn: string;
+  checkOut: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  decisionNote: string | null;
+  createdAt: string;
+  canDecide: boolean;
+}
+
+export interface CalendarEntry {
+  date: string;
+  type: 'HOLIDAY' | 'LEAVE';
+  label: string;
+  employeeId?: string;
+  halfDay?: boolean;
 }

@@ -12,6 +12,8 @@ import { DashboardPage } from './pages/Dashboard';
 import { EmployeeDetailPage } from './pages/EmployeeDetail';
 import { EmployeeFormPage } from './pages/EmployeeForm';
 import { EmployeesPage } from './pages/Employees';
+import { LeavePage } from './pages/Leave';
+import { AttendancePage } from './pages/Attendance';
 import { LoginPage } from './pages/Login';
 import { ResetPasswordPage } from './pages/ResetPassword';
 import { UsersPage } from './pages/Users';
@@ -52,6 +54,8 @@ export function App() {
         <Route path="employees/new" element={<Gate permission="employee.create"><EmployeeFormPage /></Gate>} />
         <Route path="employees/:id" element={<Gate permission="employee.read"><EmployeeDetailPage /></Gate>} />
         <Route path="employees/:id/edit" element={<Gate permission="employee.update"><EmployeeFormPage /></Gate>} />
+        <Route path="leave" element={<LeavePage />} />
+        <Route path="attendance" element={<AttendancePage />} />
         <Route path="organization" element={<Gate permission="org.read"><OrganizationPage /></Gate>} />
         <Route path="audit" element={<Gate permission="audit.read"><AuditLogPage /></Gate>} />
         <Route path="account" element={<AccountPage />} />

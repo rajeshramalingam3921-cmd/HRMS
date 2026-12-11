@@ -1,5 +1,7 @@
+import type { DB } from '../db/index.js';
 import { sql, type ExpressionBuilder, type Expression, type SqlBool } from 'kysely';
 import type { Database } from '../db/types.js';
+import type { Permission } from '@peopleos/shared';
 import type { AuthContext } from './plugin.js';
 
 type EmpEB = ExpressionBuilder<Database & { e: Database['employees'] }, 'e'>;
@@ -42,4 +44,25 @@ export function employeeScopeFilter(auth: AuthContext & { companyId: string }) {
 /** Sensitive (PII) fields are visible with the permission, or on one's own record. */
 export function canSeeSensitive(auth: AuthContext, employeeId: string): boolean {
   return auth.permissions.has('employee.sensitive.read') || auth.employeeId === employeeId;
+}
+
+
+/** Loads an employee only if it is inside the caller's tenant and data scope. */
+export async function findEmployeeInScope(db: DB, auth: AuthContext & { companyId: string }, id: string) {
+  return db.selectFrom('employees as e')
+    .select(['e.id', 'e.user_id', 'e.branch_id', 'e.manager_id', 'e.first_name', 'e.last_name', 'e.employee_code', 'e.status',
+      'e.date_of_joining', 'e.exit_date', 'e.shift_id', 'e.department_id'])
+    .where('e.id', '=', id).where(employeeScopeFilter(auth)).executeTakeFirst();
+}
+
+/**
+ * Whether the caller may approve a request raised by `employeeId`.
+ * Nobody approves their own request. `manage` permissions are company-wide;
+ * `approve` permissions are limited to the caller's data scope.
+ */
+export async function canDecideFor(db: DB, auth: AuthContext & { companyId: string }, employeeId: string, approve: Permission, manage: Permission) {
+  if (auth.employeeId === employeeId) return false;
+  if (auth.permissions.has(manage)) return true;
+  if (!auth.permissions.has(approve)) return false;
+  return !!(await findEmployeeInScope(db, auth, employeeId));
 }

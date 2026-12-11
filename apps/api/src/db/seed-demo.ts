@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import type { EmployeeStatus, EmploymentType, Role } from '@peopleos/shared';
 import { hashPassword } from '../auth/password.js';
 import { createDb, type DB } from './index.js';
+import { seedDemoModules } from './seed-demo-modules.js';
 
 const FIRST = ['Aarav', 'Diya', 'Vihaan', 'Ananya', 'Arjun', 'Isha', 'Kabir', 'Meera', 'Rohan', 'Saanvi', 'Aditya', 'Kavya',
   'Ishaan', 'Priya', 'Nikhil', 'Riya', 'Karthik', 'Lakshmi', 'Siddharth', 'Neha', 'Varun', 'Pooja', 'Rahul', 'Sneha',
@@ -23,7 +24,7 @@ const LAST = ['Sharma', 'Iyer', 'Reddy', 'Nair', 'Patel', 'Gupta', 'Menon', 'Rao
 
 export async function seedDemo(db: DB, password: string) {
   const existing = await db.selectFrom('companies').select('id').where('code', '=', 'DEMO').executeTakeFirst();
-  if (existing) throw new Error('Demo company already exists. Nothing was changed.');
+  if (existing) return null;
 
   const passwordHash = await hashPassword(password);
 
@@ -169,10 +170,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const password = process.env.DEMO_PASSWORD || randomBytes(9).toString('base64url') + 'aA1';
   const db = createDb(url, 1);
   try {
-    await seedDemo(db, password);
-    console.log('Demo data created (company code DEMO, all records flagged is_demo).');
-    console.log('Demo users: superadmin@, admin@, hr.admin@, hr.exec@, payroll@, eng.manager@, team.lead@, employee@, recruiter@, auditor@ — all @demo.peopleos.local');
-    if (!process.env.DEMO_PASSWORD) console.log(`Generated demo password (shown once): ${password}`);
+    const created = await seedDemo(db, password);
+    if (created) {
+      console.log('Demo data created (company code DEMO, all records flagged is_demo).');
+      console.log('Demo users: superadmin@, admin@, hr.admin@, hr.exec@, payroll@, eng.manager@, team.lead@, employee@, recruiter@, auditor@ — all @demo.peopleos.local');
+      if (!process.env.DEMO_PASSWORD) console.log(`Generated demo password (shown once): ${password}`);
+    } else {
+      console.log('Demo company already exists; core demo data left unchanged.');
+    }
+    const added = await seedDemoModules(db);
+    console.log(added.length ? `Demo module data added: ${added.join(', ')}.` : 'Demo module data already present.');
   } catch (err) {
     console.error(err instanceof Error ? err.message : err);
     process.exitCode = 1;

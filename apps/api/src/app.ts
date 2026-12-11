@@ -15,6 +15,8 @@ import { orgRoutes } from './routes/org.js';
 import { searchRoutes } from './routes/search.js';
 import { userRoutes } from './routes/users.js';
 import { notificationRoutes } from './routes/notifications.js';
+import { leaveRoutes } from './routes/leave.js';
+import { attendanceRoutes } from './routes/attendance.js';
 import { Encryptor } from './lib/crypto.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
@@ -23,6 +25,10 @@ const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   branches_company_id_code_key: ['code', 'This branch code is already in use'],
   departments_company_id_code_key: ['code', 'This department code is already in use'],
   designations_company_id_title_key: ['title', 'This designation already exists'],
+  holidays_uq: ['date', 'A holiday already exists on this date'],
+  leave_types_company_id_code_key: ['code', 'This leave type code is already in use'],
+  shifts_company_id_name_key: ['name', 'A shift with this name already exists'],
+  attendance_reg_pending_uq: ['date', 'A correction for this date is already waiting for approval'],
 };
 
 export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<FastifyInstance> {
@@ -61,6 +67,9 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
       return reply.code(409).send({ error: { code: 'CONFLICT', message: mapped?.[1] ?? 'A record with these details already exists.',
         fields: mapped ? { [mapped[0]]: mapped[1] } : undefined } });
     }
+    if (err.code === '23P01') {
+      return reply.code(409).send({ error: { code: 'OVERLAP', message: 'This overlaps an existing request for the same dates.' } });
+    }
     if (err.code === '23503') return reply.code(400).send({ error: { code: 'BAD_REFERENCE', message: 'A referenced record does not exist.' } });
     if (err.code === '23514') return reply.code(400).send({ error: { code: 'CONSTRAINT', message: 'The data violates a business rule.' } });
     if (err.statusCode && err.statusCode >= 400 && err.statusCode < 500) {
@@ -81,5 +90,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   await app.register(searchRoutes);
   await app.register(userRoutes);
   await app.register(notificationRoutes);
+  await app.register(leaveRoutes);
+  await app.register(attendanceRoutes);
   return app;
 }

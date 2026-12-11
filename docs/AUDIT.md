@@ -81,12 +81,18 @@ automated E2E suite.
 | 7 — Performance, learning and helpdesk | Goals, review cycles, feedback, training, skills; HR tickets with SLAs | — |
 | 8 — Reports and AI assistant | Permission-aware report builder with CSV/XLSX/PDF exports; AI assistant over approved policies and authorized records with human review of any sensitive recommendation | Export and AI leakage tests |
 
+### Progress
+
+- **Phase 1 — done.** Foundation as described above.
+- **Phase 2 (security & admin) — done.** TOTP MFA, recovery codes, session management, user/role admin UI, one-time invite and reset links, in-app notifications. Email delivery is not implemented, so links are shown once to the administrator.
+- **Phase 3 (leave & attendance) — done.** Delivered ahead of documents/self-service because payroll depends on loss-of-pay days. Migration `0003_leave_attendance` (rollback: `npm run db:rollback` drops the new tables and columns; leave and attendance data would be lost, so take a backup first). Ledger and attendance rules covered by `leave-attendance.test.ts`.
+
 ## 6. Known limitations
 
-- No user or role administration UI yet. Users and memberships are created by the seed or directly in the database.
-- No MFA or password recovery yet (see above).
+- Invitations and password resets produce one-time links for an administrator to share; no email is sent.
 - Employment changes take effect on the day they are saved. Future-dated (effective-dated) changes are not modelled yet.
 - Salary and compensation data are intentionally **not** stored yet. They arrive with the payroll phase and its own access controls.
 - Self-service profile edits by employees are not enabled yet. Only company-scoped HR roles edit employee records.
-- Notifications panel is a placeholder until approval workflows exist.
-- Dashboard is limited to workforce metrics. Attendance, leave, payroll and recruitment metrics appear only once those modules hold data.
+- Attendance check-in is web-only and records time and IP. There is no geofencing, device or biometric integration.
+- Leave approval is single-level (reporting manager, else HR). Multi-level approval chains are not configurable yet.
+- Dashboard is limited to workforce metrics. Payroll and recruitment metrics appear only once those modules hold data.

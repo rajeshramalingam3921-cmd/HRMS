@@ -6,7 +6,7 @@ An enterprise HRMS for businesses in India, designed to expand internationally. 
 secure multi-tenant authentication, role-based access control, company structure, Employee 360 records,
 an executive dashboard computed from real data, and an append-only audit trail.
 
-> Status: **Phase 1 (foundation).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> Status: **Phases 1–3 delivered (foundation, security & admin, leave & attendance).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
 > for the audit, the phased roadmap and known limitations.
 
 ## What works today
@@ -21,9 +21,14 @@ an executive dashboard computed from real data, and an append-only audit trail.
 | Employee 360 | Directory with search, filters, sorting and pagination; profile; create/edit with validation and optimistic locking; reporting-line cycle prevention; lifecycle timeline |
 | Dashboard | Headcount, new hires, upcoming exits, probation ending, department/location/type breakdowns, 12-month joiners vs exits. All figures computed from the database within the caller's scope. Modules without data are shown as "not enabled" rather than with invented numbers |
 | Audit | Append-only audit log (database trigger blocks UPDATE/DELETE); records field names only, never personal values |
+| MFA & sessions | TOTP two-factor (RFC 6238, encrypted seeds, replay protection, single-use recovery codes); list and revoke active sessions |
+| Users & roles | Admin UI to add users, assign roles, link employees, suspend access; one-time invite and password-reset links (no email sending yet) |
+| Notifications | In-app notifications for approvals and decisions (no email or SMS is sent) |
+| Leave | Configurable leave types (paid/unpaid, annual or monthly accrual, carry-forward caps, half days, negative balance); append-only balance ledger; idempotent allocation runs with proration and year-end carry-forward/lapse; holidays and work week; apply with live day-count preview; overlap prevention in the database; approvals within scope (never your own); cancellation credits back; team calendar |
+| Attendance | Shifts with grace and half/full-day thresholds; web check-in/out (time + IP only — no location or biometric verification); daily status built from records, leave, holidays and weekly offs; corrections with approval (previous times kept in the audit log); team summaries |
 | UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
 
-Modules listed under "Planned modules" in the sidebar (recruitment, attendance, leave, payroll, …) open a page
+Modules listed under "Planned modules" in the sidebar (recruitment, payroll, …) open a page
 that says they are not enabled yet. They show no data.
 
 ## Stack
