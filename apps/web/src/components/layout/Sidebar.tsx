@@ -34,7 +34,7 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: {
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-2 py-3">
           {NAV_SECTIONS.map((section) => {
-            const items = section.items.filter((i) => !i.permission || can(i.permission));
+            const items = section.items.filter((i) => (!i.permission || can(i.permission)) && (!i.anyOf || i.anyOf.some((x) => can(x))));
             if (!items.length) return null;
             return (
               <div key={section.title} className="mb-4">

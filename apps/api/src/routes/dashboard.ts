@@ -97,8 +97,31 @@ export async function dashboardRoutes(app: FastifyInstance) {
       attendance: await pendingFor('attendance_regularizations', 'attendance.approve', 'attendance.manage'),
     };
 
+    // Recruitment and helpdesk counts, each only for roles that can see that module.
+    let recruitment: DashboardSummary['recruitment'] = null;
+    if (auth.permissions.has('recruitment.read')) {
+      const r = await db.selectFrom('job_requisitions as r').select([
+        sql<number>`count(*) FILTER (WHERE r.status = 'OPEN')::int`.as('open'),
+        sql<number>`coalesce(sum(r.openings) FILTER (WHERE r.status = 'OPEN'), 0)::int`.as('positions'),
+        sql<number>`count(*) FILTER (WHERE r.status = 'PENDING_APPROVAL' AND r.requested_by <> ${auth.user.id})::int`.as('awaiting'),
+        sql<number>`(SELECT count(*) FROM candidates c WHERE c.company_id = ${auth.companyId} AND c.stage IN ('APPLIED','SCREENING','INTERVIEW','OFFER'))::int`.as('active'),
+      ]).where('r.company_id', '=', auth.companyId).executeTakeFirstOrThrow();
+      recruitment = { openRequisitions: r.open, openPositions: r.positions, activeCandidates: r.active, awaitingApproval: auth.permissions.has('recruitment.manage') ? r.awaiting : 0 };
+    }
+    let helpdesk: DashboardSummary['helpdesk'] = null;
+    if (auth.permissions.has('helpdesk.manage')) {
+      const h = await db.selectFrom('helpdesk_tickets').select([
+        sql<number>`count(*) FILTER (WHERE status NOT IN ('RESOLVED','CLOSED'))::int`.as('open'),
+        sql<number>`count(*) FILTER (WHERE status NOT IN ('RESOLVED','CLOSED') AND due_at < now())::int`.as('overdue'),
+        sql<number>`count(*) FILTER (WHERE status NOT IN ('RESOLVED','CLOSED') AND assignee_user_id IS NULL)::int`.as('unassigned'),
+      ]).where('company_id', '=', auth.companyId).executeTakeFirstOrThrow();
+      helpdesk = { open: h.open, overdue: h.overdue, unassigned: h.unassigned };
+    }
+
     return {
       asOf: new Date().toISOString(),
+      recruitment,
+      helpdesk,
       today,
       pendingApprovals,
       scope: auth.employeeScope ?? 'self',
@@ -113,7 +136,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       byBranch: byBranch.map((r) => ({ id: r.id, name: r.name, count: r.count })),
       byEmploymentType: byType.map((r) => ({ type: r.employment_type, count: r.count })),
       movement,
-      unavailableModules: ['recruitment'],
+      unavailableModules: [],
     };
   });
 }

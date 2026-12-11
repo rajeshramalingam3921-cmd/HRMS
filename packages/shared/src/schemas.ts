@@ -374,3 +374,186 @@ export const payrollAdjustmentSchema = z.object({
   note: optionalText(300),
 });
 export const reopenSchema = z.object({ reason: trimmed(300) });
+
+// ---------------------------------------------------------------- Phase 5: talent and service
+const optionalId = optionalUuid;
+const isoDateTime = z.iso.datetime({ offset: true });
+
+export const REQUISITION_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'OPEN', 'ON_HOLD', 'CLOSED', 'REJECTED'] as const;
+export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
+export const REQUISITION_STATUS_LABELS: Record<RequisitionStatus, string> = {
+  DRAFT: 'Draft', PENDING_APPROVAL: 'Awaiting approval', OPEN: 'Open', ON_HOLD: 'On hold', CLOSED: 'Closed', REJECTED: 'Rejected',
+};
+export const requisitionSchema = z.object({
+  title: trimmed(160),
+  departmentId: optionalId,
+  branchId: optionalId,
+  designationId: optionalId,
+  openings: z.number().int().min(1).max(500).default(1),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  description: z.string().trim().max(8000).default(''),
+});
+export const requisitionUpdateSchema = requisitionSchema.partial();
+export const REQUISITION_ACTIONS = ['submit', 'approve', 'reject', 'hold', 'reopen', 'close'] as const;
+export const requisitionActionSchema = z.object({ action: z.enum(REQUISITION_ACTIONS), note: optionalText(500) });
+
+export const CANDIDATE_STAGES = ['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED', 'REJECTED', 'WITHDRAWN'] as const;
+export type CandidateStage = (typeof CANDIDATE_STAGES)[number];
+export const CANDIDATE_STAGE_LABELS: Record<CandidateStage, string> = {
+  APPLIED: 'Applied', SCREENING: 'Screening', INTERVIEW: 'Interview', OFFER: 'Offer', HIRED: 'Hired', REJECTED: 'Not selected', WITHDRAWN: 'Withdrawn',
+};
+export const CANDIDATE_SOURCES = ['REFERRAL', 'CAREERS_SITE', 'JOB_BOARD', 'AGENCY', 'CAMPUS', 'OTHER'] as const;
+export const CANDIDATE_SOURCE_LABELS: Record<(typeof CANDIDATE_SOURCES)[number], string> = {
+  REFERRAL: 'Employee referral', CAREERS_SITE: 'Careers site', JOB_BOARD: 'Job board', AGENCY: 'Agency', CAMPUS: 'Campus', OTHER: 'Other',
+};
+export const candidateSchema = z.object({
+  fullName: trimmed(160),
+  email: z.email().max(254),
+  phone: optionalPhone,
+  source: z.enum(CANDIDATE_SOURCES).default('OTHER'),
+  currentCompany: optionalText(160),
+  experienceMonths: z.number().int().min(0).max(900).nullable().optional(),
+  notes: optionalText(4000),
+});
+export const candidateUpdateSchema = candidateSchema.partial();
+/** HIRED is reached only through the hire endpoint. */
+export const candidateStageSchema = z.object({
+  stage: z.enum(['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN']),
+  note: optionalText(1000),
+}).refine((v) => v.stage !== 'REJECTED' || !!v.note, { message: 'A reason is required', path: ['note'] });
+
+export const INTERVIEW_MODES = ['IN_PERSON', 'VIDEO', 'PHONE'] as const;
+export const RECOMMENDATIONS = ['STRONG_YES', 'YES', 'NO', 'STRONG_NO'] as const;
+export const RECOMMENDATION_LABELS: Record<(typeof RECOMMENDATIONS)[number], string> = {
+  STRONG_YES: 'Strong yes', YES: 'Yes', NO: 'No', STRONG_NO: 'Strong no',
+};
+export const interviewSchema = z.object({
+  roundName: trimmed(80),
+  scheduledAt: isoDateTime,
+  durationMinutes: z.number().int().min(10).max(480).default(45),
+  mode: z.enum(INTERVIEW_MODES).default('VIDEO'),
+  interviewerUserId: z.uuid(),
+});
+export const interviewFeedbackSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  recommendation: z.enum(RECOMMENDATIONS),
+  feedback: trimmed(4000),
+});
+
+export const offerSchema = z.object({
+  annualCtc: moneySchema,
+  joiningDate: isoDate,
+  designationId: optionalId,
+  notes: optionalText(2000),
+});
+export const OFFER_ACTIONS = ['approve', 'accept', 'decline', 'withdraw'] as const;
+export const offerActionSchema = z.object({ action: z.enum(OFFER_ACTIONS) });
+
+export const hireSchema = z.object({
+  employeeCode: trimmed(30).regex(/^[A-Za-z0-9_-]+$/, 'Letters, numbers, - and _ only'),
+  departmentId: z.uuid(),
+  designationId: optionalId,
+  branchId: optionalId,
+  managerId: optionalId,
+  dateOfJoining: isoDate,
+  workEmail: optionalEmail,
+  onboardingTemplateId: optionalId,
+});
+
+export const CHECKLIST_KINDS = ['ONBOARDING', 'OFFBOARDING'] as const;
+export const TASK_ASSIGNEES = ['HR', 'MANAGER', 'EMPLOYEE', 'IT'] as const;
+export const TASK_ASSIGNEE_LABELS: Record<(typeof TASK_ASSIGNEES)[number], string> = { HR: 'HR', MANAGER: 'Manager', EMPLOYEE: 'Employee', IT: 'IT' };
+export const checklistTemplateSchema = z.object({
+  kind: z.enum(CHECKLIST_KINDS),
+  name: trimmed(120),
+  isActive: z.boolean().default(true),
+  tasks: z.array(z.object({
+    title: trimmed(200),
+    assignee: z.enum(TASK_ASSIGNEES),
+    dueOffsetDays: z.number().int().min(-180).max(365).default(0),
+  })).min(1, 'Add at least one task').max(60),
+});
+export const startChecklistSchema = z.object({ templateId: z.uuid(), anchorDate: isoDate });
+export const offboardingSchema = z.object({
+  templateId: z.uuid(),
+  lastWorkingDay: isoDate,
+  exitReason: trimmed(500),
+});
+export const taskUpdateSchema = z.object({ status: z.enum(['PENDING', 'DONE', 'NOT_APPLICABLE']), note: optionalText(500) });
+export const completeExitSchema = z.object({ revokeAccess: z.boolean().default(false) });
+
+export const reviewCycleSchema = z.object({
+  name: trimmed(120),
+  periodStart: isoDate,
+  periodEnd: isoDate,
+  selfReviewDue: isoDate,
+  managerReviewDue: isoDate,
+}).superRefine((v, ctx) => {
+  if (v.periodEnd < v.periodStart) ctx.addIssue({ code: 'custom', path: ['periodEnd'], message: 'Must be on or after the start' });
+  if (v.managerReviewDue < v.selfReviewDue) ctx.addIssue({ code: 'custom', path: ['managerReviewDue'], message: 'Must be on or after the self-review due date' });
+});
+export const goalSchema = z.object({
+  employeeId: z.uuid().optional(),
+  cycleId: optionalId,
+  title: trimmed(200),
+  description: optionalText(2000),
+  weight: z.number().int().min(0).max(100).default(0),
+  dueDate: optionalDate,
+});
+export const goalUpdateSchema = z.object({
+  title: trimmed(200),
+  description: optionalText(2000),
+  weight: z.number().int().min(0).max(100),
+  progress: z.number().int().min(0).max(100),
+  status: z.enum(['ACTIVE', 'COMPLETED', 'DROPPED']),
+  dueDate: optionalDate,
+}).partial();
+export const selfReviewSchema = z.object({ rating: z.number().int().min(1).max(5), comments: trimmed(4000) });
+export const managerReviewSchema = selfReviewSchema;
+
+export const TICKET_CATEGORIES = ['PAYROLL', 'LEAVE', 'ATTENDANCE', 'DOCUMENTS', 'IT', 'POLICY', 'OTHER'] as const;
+export const TICKET_CATEGORY_LABELS: Record<(typeof TICKET_CATEGORIES)[number], string> = {
+  PAYROLL: 'Payroll & salary', LEAVE: 'Leave', ATTENDANCE: 'Attendance', DOCUMENTS: 'Letters & documents', IT: 'IT access', POLICY: 'Policy question', OTHER: 'Other',
+};
+export const TICKET_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
+export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
+/** Default resolution targets in hours. Company service levels, not statutory rules. */
+export const TICKET_SLA_HOURS: Record<TicketPriority, number> = { URGENT: 8, HIGH: 24, MEDIUM: 72, LOW: 120 };
+export const TICKET_STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING', 'RESOLVED', 'CLOSED'] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
+  OPEN: 'Open', IN_PROGRESS: 'In progress', WAITING: 'Waiting on employee', RESOLVED: 'Resolved', CLOSED: 'Closed',
+};
+export const ticketSchema = z.object({
+  category: z.enum(TICKET_CATEGORIES),
+  subject: trimmed(200),
+  description: trimmed(8000),
+  priority: z.enum(TICKET_PRIORITIES).default('MEDIUM'),
+});
+export const ticketUpdateSchema = z.object({
+  status: z.enum(TICKET_STATUSES),
+  priority: z.enum(TICKET_PRIORITIES),
+  assigneeUserId: z.union([z.uuid(), z.null()]),
+}).partial();
+export const ticketCommentSchema = z.object({ body: trimmed(4000), isInternal: z.boolean().default(false) });
+
+export const announcementSchema = z.object({
+  title: trimmed(160),
+  body: trimmed(8000),
+  departmentId: optionalId,
+  pinned: z.boolean().default(false),
+  expiresOn: optionalDate,
+});
+
+export const POLICY_CATEGORIES = ['LEAVE', 'ATTENDANCE', 'PAYROLL', 'CONDUCT', 'IT_SECURITY', 'BENEFITS', 'TRAVEL', 'OTHER'] as const;
+export const POLICY_CATEGORY_LABELS: Record<(typeof POLICY_CATEGORIES)[number], string> = {
+  LEAVE: 'Leave', ATTENDANCE: 'Attendance', PAYROLL: 'Payroll', CONDUCT: 'Code of conduct', IT_SECURITY: 'IT & security', BENEFITS: 'Benefits', TRAVEL: 'Travel & expenses', OTHER: 'Other',
+};
+export const policySchema = z.object({
+  title: trimmed(160),
+  category: z.enum(POLICY_CATEGORIES),
+  requiresAck: z.boolean().default(false),
+  draftBody: z.string().max(60000).default(''),
+});
+export const policyUpdateSchema = policySchema.partial();
+export const policyPublishSchema = z.object({ effectiveFrom: isoDate, changeNote: optionalText(500) });

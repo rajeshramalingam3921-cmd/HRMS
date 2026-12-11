@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, RefreshCw, Table2, UserMinus, UserPlus, Users, type LucideIcon,
+  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, LifeBuoy, RefreshCw, Table2, UserMinus, UserPlus, Users, type LucideIcon,
 } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type DashboardSummary } from '@peopleos/shared';
 import { api } from '../lib/api';
@@ -12,6 +12,7 @@ import { Button } from '../components/ui/Button';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Alert, EmptyState, Skeleton } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
+import { AnnouncementList } from './Policies';
 
 const SCOPE_TEXT: Record<string, string> = {
   company: 'Company-wide figures',
@@ -128,10 +129,6 @@ function MovementChart({ data }: { data: DashboardSummary['movement'] }) {
   );
 }
 
-const MODULE_INFO: Record<string, { label: string; icon: LucideIcon; to: string }> = {
-  recruitment: { label: 'Recruitment', icon: BriefcaseBusiness, to: '/modules/recruitment' },
-};
-
 export function DashboardPage() {
   const { me } = useAuth();
   const { data, isPending, error, refetch, isFetching } = useQuery({
@@ -164,6 +161,8 @@ export function DashboardPage() {
             <Stat label="Probation ending (30 days)" value={data.probationEnding30Days} icon={CalendarCheck} to="/employees?status=PROBATION"
               sub={`${formatNumber(data.headcount.inactive)} inactive · ${formatNumber(data.headcount.exited)} exited`} />
           </div>
+
+          <AnnouncementList compact />
 
           {(data.today || data.pendingApprovals.leave + data.pendingApprovals.attendance > 0) && (
             <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -219,23 +218,31 @@ export function DashboardPage() {
               <HBar label="Headcount by employment type" rows={data.byEmploymentType.map((t) => ({ name: EMPLOYMENT_TYPE_LABELS[t.type], count: t.count, to: `/employees?employmentType=${t.type}` }))} />
             </Card>
             <Card>
-              <CardHeader title="Modules not yet enabled" description="No figures are shown until these modules hold real data" />
-              <ul className="divide-y divide-line">
-                {data.unavailableModules.map((m) => {
-                  const info = MODULE_INFO[m];
-                  if (!info) return null;
-                  return (
-                    <li key={m}>
-                      <Link to={info.to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-surface-2">
-                        <info.icon className="size-4 text-muted" aria-hidden />
-                        <span className="flex-1">{info.label}</span>
-                        <span className="text-xs text-muted">Planned</span>
+              <CardHeader title="Talent & service" description="Live counts for the modules you can see" />
+              {!data.recruitment && !data.helpdesk ? <p className="px-4 pb-4 text-sm text-muted">Your role does not include recruitment or helpdesk figures.</p> : (
+                <ul className="divide-y divide-line">
+                  {([
+                    ...(data.recruitment ? [
+                      ['Open requisitions', data.recruitment.openRequisitions, `${formatNumber(data.recruitment.openPositions)} positions`, '/recruitment', BriefcaseBusiness],
+                      ['Candidates in pipeline', data.recruitment.activeCandidates, null, '/recruitment', Users],
+                      ...(data.recruitment.awaitingApproval ? [['Requisitions awaiting your approval', data.recruitment.awaitingApproval, null, '/recruitment', Inbox]] : []),
+                    ] : []),
+                    ...(data.helpdesk ? [
+                      ['Open helpdesk tickets', data.helpdesk.open, `${formatNumber(data.helpdesk.unassigned)} unassigned`, '/helpdesk?tab=queue', LifeBuoy],
+                      ['Tickets past target', data.helpdesk.overdue, null, '/helpdesk?tab=queue', Clock],
+                    ] : []),
+                  ] as [string, number, string | null, string, LucideIcon][]).map(([l, n, sub, to, Icon]) => (
+                    <li key={l}>
+                      <Link to={to} className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-surface-2">
+                        <Icon className="size-4 text-muted" aria-hidden />
+                        <span className="flex-1">{l}{sub && <span className="block text-xs text-muted">{sub}</span>}</span>
+                        <span className={`tabular-nums ${n ? 'font-semibold text-ink' : 'text-muted'}`}>{formatNumber(n)}</span>
                         <ArrowRight className="size-3.5 text-muted" aria-hidden />
                       </Link>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              )}
             </Card>
           </div>
         </div>

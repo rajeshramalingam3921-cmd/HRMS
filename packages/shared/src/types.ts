@@ -1,5 +1,5 @@
 import type { DataScope, Permission, Role } from './rbac.js';
-import type { EmployeeStatus, EmploymentType } from './schemas.js';
+import type { CandidateStage, EmployeeStatus, EmploymentType, RequisitionStatus, TicketPriority, TicketStatus } from './schemas.js';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; fields?: Record<string, string> };
@@ -161,6 +161,8 @@ export interface DashboardSummary {
     notCheckedIn: number;
   } | null;
   pendingApprovals: { leave: number; attendance: number };
+  recruitment: { openRequisitions: number; openPositions: number; activeCandidates: number; awaitingApproval: number } | null;
+  helpdesk: { open: number; overdue: number; unassigned: number } | null;
   /** Modules whose data does not exist yet. The UI shows these as not enabled rather than inventing numbers. */
   unavailableModules: string[];
 }
@@ -492,3 +494,229 @@ export interface Payslip {
 }
 
 export interface PayslipListItem { id: string; period: string; net: number; gross: number; lockedAt: string | null }
+
+// ---------------------------------------------------------------- Phase 5
+
+export interface Requisition {
+  id: string;
+  title: string;
+  departmentId: string | null;
+  departmentName: string | null;
+  branchId: string | null;
+  branchName: string | null;
+  designationId: string | null;
+  designationTitle: string | null;
+  openings: number;
+  employmentType: string;
+  description: string;
+  status: RequisitionStatus;
+  requestedBy: string | null;
+  requestedByUserId: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  stageCounts: Partial<Record<CandidateStage, number>>;
+}
+
+export interface CandidateSummary {
+  id: string;
+  requisitionId: string;
+  fullName: string;
+  /** Contact details: only for recruitment.read holders. */
+  email: string | null;
+  phone: string | null;
+  source: string;
+  currentCompany: string | null;
+  experienceMonths: number | null;
+  stage: CandidateStage;
+  updatedAt: string;
+  hiredEmployeeId: string | null;
+}
+
+export interface Interview {
+  id: string;
+  candidateId: string;
+  candidateName: string;
+  requisitionTitle: string;
+  roundName: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  mode: 'IN_PERSON' | 'VIDEO' | 'PHONE';
+  interviewerUserId: string;
+  interviewerName: string | null;
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  /** Feedback: visible to the interviewer and to recruitment.read holders. */
+  rating: number | null;
+  recommendation: 'STRONG_YES' | 'YES' | 'NO' | 'STRONG_NO' | null;
+  feedback: string | null;
+  feedbackAt: string | null;
+}
+
+export interface Offer {
+  id: string;
+  annualCtc: number;
+  joiningDate: string;
+  designationId: string | null;
+  designationTitle: string | null;
+  notes: string | null;
+  status: 'DRAFT' | 'APPROVED' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN';
+  createdBy: string | null;
+  createdByUserId: string;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  createdAt: string;
+}
+
+export interface StageEvent { id: string; fromStage: string | null; toStage: string; note: string | null; by: string | null; at: string }
+
+export interface CandidateDetail extends CandidateSummary {
+  requisitionTitle: string;
+  rejectionReason: string | null;
+  notes: string | null;
+  history: StageEvent[];
+  interviews: Interview[];
+  offers: Offer[];
+}
+
+export interface ChecklistTemplate {
+  id: string;
+  kind: 'ONBOARDING' | 'OFFBOARDING';
+  name: string;
+  isActive: boolean;
+  tasks: { id: string; title: string; assignee: 'HR' | 'MANAGER' | 'EMPLOYEE' | 'IT'; dueOffsetDays: number }[];
+}
+
+export interface ChecklistTask {
+  id: string;
+  title: string;
+  assignee: 'HR' | 'MANAGER' | 'EMPLOYEE' | 'IT';
+  dueDate: string;
+  status: 'PENDING' | 'DONE' | 'NOT_APPLICABLE';
+  note: string | null;
+  completedBy: string | null;
+  completedAt: string | null;
+  /** Whether the caller may update this task. */
+  canUpdate: boolean;
+}
+
+export interface Checklist {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  employeeStatus: string;
+  kind: 'ONBOARDING' | 'OFFBOARDING';
+  templateName: string;
+  anchorDate: string;
+  status: 'OPEN' | 'COMPLETED' | 'CANCELLED';
+  createdAt: string;
+  total: number;
+  done: number;
+  overdue: number;
+  tasks?: ChecklistTask[];
+}
+
+export interface ReviewCycle {
+  id: string;
+  name: string;
+  periodStart: string;
+  periodEnd: string;
+  selfReviewDue: string;
+  managerReviewDue: string;
+  status: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+  reviewCount: number;
+  completedCount: number;
+}
+
+export interface Goal {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  cycleId: string | null;
+  cycleName: string | null;
+  title: string;
+  description: string | null;
+  weight: number;
+  progress: number;
+  status: 'ACTIVE' | 'COMPLETED' | 'DROPPED';
+  dueDate: string | null;
+  canEdit: boolean;
+}
+
+export interface PerformanceReview {
+  id: string;
+  cycleId: string;
+  cycleName: string;
+  cycleStatus: 'DRAFT' | 'ACTIVE' | 'CLOSED';
+  selfReviewDue: string;
+  managerReviewDue: string;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  reviewerName: string | null;
+  status: 'SELF_REVIEW' | 'MANAGER_REVIEW' | 'COMPLETED';
+  selfRating: number | null;
+  selfComments: string | null;
+  selfSubmittedAt: string | null;
+  /** Hidden from the employee until the review is completed. */
+  managerRating: number | null;
+  managerComments: string | null;
+  managerSubmittedAt: string | null;
+  acknowledgedAt: string | null;
+  canSelfReview: boolean;
+  canManagerReview: boolean;
+}
+
+export interface Ticket {
+  id: string;
+  number: number;
+  category: string;
+  subject: string;
+  description: string;
+  priority: TicketPriority;
+  status: TicketStatus;
+  raisedBy: string | null;
+  raisedByUserId: string;
+  assigneeUserId: string | null;
+  assigneeName: string | null;
+  dueAt: string;
+  breached: boolean;
+  firstResponseAt: string | null;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface TicketComment { id: string; author: string | null; authorUserId: string | null; body: string; isInternal: boolean; createdAt: string }
+export interface TicketDetail extends Ticket { comments: TicketComment[]; canManage: boolean }
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  departmentId: string | null;
+  departmentName: string | null;
+  pinned: boolean;
+  expiresOn: string | null;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface PolicySummary {
+  id: string;
+  title: string;
+  category: string;
+  requiresAck: boolean;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  currentVersion: number;
+  effectiveFrom: string | null;
+  publishedAt: string | null;
+  acknowledged: boolean;
+  /** Only for policy.manage holders. */
+  ackCount?: number;
+}
+export interface PolicyDetail extends PolicySummary {
+  body: string | null;
+  draftBody?: string;
+  versions: { version: number; effectiveFrom: string; changeNote: string | null; publishedBy: string | null; publishedAt: string }[];
+}

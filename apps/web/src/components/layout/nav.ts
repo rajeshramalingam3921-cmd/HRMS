@@ -1,5 +1,5 @@
 import {
-  BarChart3, Bot, BriefcaseBusiness, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, LayoutDashboard,
+  BarChart3, BookOpen, Bot, BriefcaseBusiness, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, LayoutDashboard,
   LifeBuoy, Network, ReceiptText, ScrollText, ShieldCheck, Target, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@peopleos/shared';
@@ -9,6 +9,8 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   permission?: Permission;
+  /** Shown when the user has any of these permissions. */
+  anyOf?: Permission[];
   /** Module not built yet: routes to an honest "planned" page. */
   planned?: boolean;
 }
@@ -22,8 +24,18 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { label: 'Leave', to: '/leave', icon: CalendarDays },
       { label: 'Attendance', to: '/attendance', icon: CalendarCheck },
       { label: 'Payslips', to: '/payslips', icon: ReceiptText, permission: 'payslip.self' },
+      { label: 'Performance', to: '/performance', icon: Target, anyOf: ['performance.self', 'performance.review', 'performance.manage'] },
+      { label: 'Helpdesk', to: '/helpdesk', icon: LifeBuoy, anyOf: ['helpdesk.raise', 'helpdesk.manage'] },
+      { label: 'Policies', to: '/policies', icon: BookOpen },
       { label: 'Organization', to: '/organization', icon: Network, permission: 'org.read' },
       { label: 'Audit log', to: '/audit', icon: ScrollText, permission: 'audit.read' },
+    ],
+  },
+  {
+    title: 'Talent',
+    items: [
+      { label: 'Recruitment', to: '/recruitment', icon: BriefcaseBusiness, anyOf: ['recruitment.read', 'recruitment.interview'] },
+      { label: 'Onboarding & exits', to: '/lifecycle', icon: ClipboardList, anyOf: ['lifecycle.manage', 'performance.self'] },
     ],
   },
   {
@@ -36,11 +48,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Planned modules',
     items: [
-      { label: 'Recruitment', to: '/modules/recruitment', icon: BriefcaseBusiness, planned: true },
-      { label: 'Onboarding', to: '/modules/onboarding', icon: ClipboardList, planned: true },
-      { label: 'Performance', to: '/modules/performance', icon: Target, planned: true },
       { label: 'Learning', to: '/modules/learning', icon: GraduationCap, planned: true },
-      { label: 'Helpdesk', to: '/modules/helpdesk', icon: LifeBuoy, planned: true },
       { label: 'Reports', to: '/modules/reports', icon: BarChart3, planned: true },
       { label: 'AI Assistant', to: '/modules/ai-assistant', icon: Bot, planned: true },
     ],

@@ -456,6 +456,106 @@ export interface PayrollLinesTable {
   basis: Json<Record<string, unknown>>;
 }
 
+
+// ---------------------------------------------------------------- Phase 5
+type TS = Generated<Date>;
+type NullDate = ColumnType<string | null, string | null | undefined, string | null>;
+
+export interface JobRequisitionsTable {
+  id: Generated<string>; company_id: string; title: string; department_id: string | null; branch_id: string | null;
+  designation_id: string | null; openings: number; employment_type: string; description: Generated<string>;
+  status: Generated<'DRAFT' | 'PENDING_APPROVAL' | 'OPEN' | 'ON_HOLD' | 'CLOSED' | 'REJECTED'>;
+  requested_by: string; decided_by: string | null; decided_at: Date | null; decision_note: string | null;
+  created_at: TS; updated_at: TS;
+}
+export interface CandidatesTable {
+  id: Generated<string>; company_id: string; requisition_id: string; full_name: string; email: string; phone: string | null;
+  source: Generated<string>; current_company: string | null; experience_months: number | null;
+  stage: Generated<'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'OFFER' | 'HIRED' | 'REJECTED' | 'WITHDRAWN'>;
+  rejection_reason: string | null; notes: string | null; hired_employee_id: string | null; created_by: string | null;
+  created_at: TS; updated_at: TS;
+}
+export interface CandidateStageEventsTable {
+  id: Generated<string>; company_id: string; candidate_id: string; from_stage: string | null; to_stage: string;
+  note: string | null; created_by: string | null; created_at: TS;
+}
+export interface InterviewsTable {
+  id: Generated<string>; company_id: string; candidate_id: string; round_name: string; scheduled_at: Date | string;
+  duration_minutes: Generated<number>; mode: Generated<string>; interviewer_user_id: string;
+  status: Generated<'SCHEDULED' | 'COMPLETED' | 'CANCELLED'>; rating: number | null;
+  recommendation: 'STRONG_YES' | 'YES' | 'NO' | 'STRONG_NO' | null; feedback: string | null; feedback_at: Date | null;
+  created_by: string | null; created_at: TS;
+}
+export interface OffersTable {
+  id: Generated<string>; company_id: string; candidate_id: string; annual_ctc_paise: Paise; joining_date: DateCol;
+  designation_id: string | null; notes: string | null;
+  status: Generated<'DRAFT' | 'APPROVED' | 'ACCEPTED' | 'DECLINED' | 'WITHDRAWN'>;
+  created_by: string; approved_by: string | null; approved_at: Date | null; responded_at: Date | null;
+  created_at: TS; updated_at: TS;
+}
+export interface ChecklistTemplatesTable {
+  id: Generated<string>; company_id: string; kind: 'ONBOARDING' | 'OFFBOARDING'; name: string; is_active: Generated<boolean>;
+  created_at: TS; updated_at: TS;
+}
+export interface ChecklistTemplateTasksTable {
+  id: Generated<string>; company_id: string; template_id: string; title: string; assignee: 'HR' | 'MANAGER' | 'EMPLOYEE' | 'IT';
+  due_offset_days: number; sort_order: number;
+}
+export interface ChecklistsTable {
+  id: Generated<string>; company_id: string; employee_id: string; kind: 'ONBOARDING' | 'OFFBOARDING'; template_name: string;
+  anchor_date: DateCol; status: Generated<'OPEN' | 'COMPLETED' | 'CANCELLED'>; started_by: string | null;
+  completed_at: Date | null; created_at: TS;
+}
+export interface ChecklistTasksTable {
+  id: Generated<string>; company_id: string; checklist_id: string; title: string; assignee: 'HR' | 'MANAGER' | 'EMPLOYEE' | 'IT';
+  due_date: DateCol; sort_order: number; status: Generated<'PENDING' | 'DONE' | 'NOT_APPLICABLE'>; note: string | null;
+  completed_by: string | null; completed_at: Date | null;
+}
+export interface ReviewCyclesTable {
+  id: Generated<string>; company_id: string; name: string; period_start: DateCol; period_end: DateCol;
+  self_review_due: DateCol; manager_review_due: DateCol; status: Generated<'DRAFT' | 'ACTIVE' | 'CLOSED'>;
+  created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface GoalsTable {
+  id: Generated<string>; company_id: string; employee_id: string; cycle_id: string | null; title: string;
+  description: string | null; weight: number; progress: Generated<number>; status: Generated<'ACTIVE' | 'COMPLETED' | 'DROPPED'>;
+  due_date: NullDate; created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface PerformanceReviewsTable {
+  id: Generated<string>; company_id: string; cycle_id: string; employee_id: string; reviewer_employee_id: string | null;
+  status: Generated<'SELF_REVIEW' | 'MANAGER_REVIEW' | 'COMPLETED'>; self_rating: number | null; self_comments: string | null;
+  self_submitted_at: Date | null; manager_rating: number | null; manager_comments: string | null;
+  manager_submitted_by: string | null; manager_submitted_at: Date | null; acknowledged_at: Date | null;
+  created_at: TS; updated_at: TS;
+}
+export interface HelpdeskTicketsTable {
+  id: Generated<string>; company_id: string; number: ColumnType<number, never, never>; raised_by: string;
+  employee_id: string | null; category: string; subject: string; description: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  status: Generated<'OPEN' | 'IN_PROGRESS' | 'WAITING' | 'RESOLVED' | 'CLOSED'>; assignee_user_id: string | null;
+  due_at: Date | string; first_response_at: Date | null; resolved_at: Date | null; created_at: TS; updated_at: TS;
+}
+export interface TicketCommentsTable {
+  id: Generated<string>; company_id: string; ticket_id: string; author_user_id: string | null; body: string;
+  is_internal: Generated<boolean>; created_at: TS;
+}
+export interface AnnouncementsTable {
+  id: Generated<string>; company_id: string; title: string; body: string; department_id: string | null;
+  pinned: Generated<boolean>; expires_on: NullDate; created_by: string | null; created_at: TS; archived_at: Date | null;
+}
+export interface PoliciesTable {
+  id: Generated<string>; company_id: string; title: string; category: string; requires_ack: Generated<boolean>;
+  status: Generated<'DRAFT' | 'PUBLISHED' | 'ARCHIVED'>; draft_body: Generated<string>; current_version: Generated<number>;
+  created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface PolicyVersionsTable {
+  id: Generated<string>; company_id: string; policy_id: string; version: number; body: string; change_note: string | null;
+  effective_from: DateCol; published_by: string | null; published_at: TS;
+}
+export interface PolicyAcknowledgmentsTable {
+  id: Generated<string>; company_id: string; policy_version_id: string; user_id: string; acknowledged_at: TS;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -487,6 +587,24 @@ export interface Database {
   payroll_adjustments: PayrollAdjustmentsTable;
   payroll_run_employees: PayrollRunEmployeesTable;
   payroll_lines: PayrollLinesTable;
+  job_requisitions: JobRequisitionsTable;
+  candidates: CandidatesTable;
+  candidate_stage_events: CandidateStageEventsTable;
+  interviews: InterviewsTable;
+  offers: OffersTable;
+  checklist_templates: ChecklistTemplatesTable;
+  checklist_template_tasks: ChecklistTemplateTasksTable;
+  checklists: ChecklistsTable;
+  checklist_tasks: ChecklistTasksTable;
+  review_cycles: ReviewCyclesTable;
+  goals: GoalsTable;
+  performance_reviews: PerformanceReviewsTable;
+  helpdesk_tickets: HelpdeskTicketsTable;
+  ticket_comments: TicketCommentsTable;
+  announcements: AnnouncementsTable;
+  policies: PoliciesTable;
+  policy_versions: PolicyVersionsTable;
+  policy_acknowledgments: PolicyAcknowledgmentsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

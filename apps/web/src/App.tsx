@@ -22,6 +22,11 @@ import { ResetPasswordPage } from './pages/ResetPassword';
 import { UsersPage } from './pages/Users';
 import { OrganizationPage } from './pages/Organization';
 import { NotFoundPage, PlannedModulePage } from './pages/Planned';
+import { CandidatePage, RecruitmentPage, RequisitionPage } from './pages/Recruitment';
+import { ChecklistPage, LifecyclePage } from './pages/Lifecycle';
+import { PerformancePage } from './pages/Performance';
+import { HelpdeskPage, TicketPage } from './pages/Helpdesk';
+import { PoliciesPage, PolicyPage } from './pages/Policies';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
@@ -43,6 +48,10 @@ function GateAny({ permissions, children }: { permissions: Permission[]; childre
   const { can } = useAuth();
   const first = permissions.find((p) => can(p)) ?? permissions[0]!;
   return <Gate permission={first}>{children}</Gate>;
+}
+
+function HelpdeskTicketGate() {
+  return <GateAny permissions={['helpdesk.raise', 'helpdesk.manage']}><TicketPage /></GateAny>;
 }
 
 function Home() {
@@ -69,6 +78,16 @@ export function App() {
         <Route path="payroll/runs/:id" element={<Gate permission="payroll.read"><PayrollRunPage /></Gate>} />
         <Route path="payslips" element={<Gate permission="payslip.self"><PayslipsPage /></Gate>} />
         <Route path="payslips/:id" element={<PayslipPage />} />
+        <Route path="recruitment" element={<GateAny permissions={['recruitment.read', 'recruitment.interview']}><RecruitmentPage /></GateAny>} />
+        <Route path="recruitment/requisitions/:id" element={<Gate permission="recruitment.read"><RequisitionPage /></Gate>} />
+        <Route path="recruitment/candidates/:id" element={<Gate permission="recruitment.read"><CandidatePage /></Gate>} />
+        <Route path="lifecycle" element={<LifecyclePage />} />
+        <Route path="lifecycle/:id" element={<ChecklistPage />} />
+        <Route path="performance" element={<GateAny permissions={['performance.self', 'performance.review', 'performance.manage']}><PerformancePage /></GateAny>} />
+        <Route path="helpdesk" element={<GateAny permissions={['helpdesk.raise', 'helpdesk.manage']}><HelpdeskPage /></GateAny>} />
+        <Route path="helpdesk/:id" element={<HelpdeskTicketGate />} />
+        <Route path="policies" element={<PoliciesPage />} />
+        <Route path="policies/:id" element={<PolicyPage />} />
         <Route path="organization" element={<Gate permission="org.read"><OrganizationPage /></Gate>} />
         <Route path="audit" element={<Gate permission="audit.read"><AuditLogPage /></Gate>} />
         <Route path="account" element={<AccountPage />} />

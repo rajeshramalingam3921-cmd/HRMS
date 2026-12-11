@@ -6,7 +6,7 @@ An enterprise HRMS for businesses in India, designed to expand internationally. 
 secure multi-tenant authentication, role-based access control, company structure, Employee 360 records,
 an executive dashboard computed from real data, and an append-only audit trail.
 
-> Status: **Phases 1–4 delivered (foundation, security & admin, leave & attendance, payroll).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> Status: **Phases 1–5 delivered (foundation, security & admin, leave & attendance, payroll, talent & service).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
 > for the audit, the phased roadmap and known limitations.
 
 ## What works today

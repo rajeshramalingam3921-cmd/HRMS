@@ -99,4 +99,6 @@ automated E2E suite.
 - Self-service profile edits by employees are not enabled yet. Only company-scoped HR roles edit employee records.
 - Attendance check-in is web-only and records time and IP. There is no geofencing, device or biometric integration.
 - Leave approval is single-level (reporting manager, else HR). Multi-level approval chains are not configurable yet.
-- Dashboard is limited to workforce metrics. Payroll and recruitment metrics appear only once those modules hold data.
+- Job requisitions are raised by recruitment staff; managers cannot raise them directly yet. Interview scheduling does not create calendar invites.
+- Helpdesk resolution targets are fixed company defaults (8/24/72/120 hours by priority) measured in calendar hours, not business hours.
+- Offboarding does not compute full-and-final settlement; it is a checklist task for HR and payroll.

@@ -19,6 +19,10 @@ import { leaveRoutes } from './routes/leave.js';
 import { attendanceRoutes } from './routes/attendance.js';
 import { compensationRoutes } from './routes/compensation.js';
 import { payrollRoutes } from './routes/payroll.js';
+import { recruitmentRoutes } from './routes/recruitment.js';
+import { lifecycleRoutes } from './routes/lifecycle.js';
+import { performanceRoutes } from './routes/performance.js';
+import { serviceRoutes } from './routes/service.js';
 import { Encryptor } from './lib/crypto.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
@@ -31,6 +35,12 @@ const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   leave_types_company_id_code_key: ['code', 'This leave type code is already in use'],
   shifts_company_id_name_key: ['name', 'A shift with this name already exists'],
   attendance_reg_pending_uq: ['date', 'A correction for this date is already waiting for approval'],
+  candidates_requisition_email_key: ['email', 'This candidate has already applied for this requisition'],
+  offers_live_uq: ['annualCtc', 'This candidate already has a live offer'],
+  checklist_templates_name_key: ['name', 'A template with this name already exists'],
+  checklists_open_uq: ['templateId', 'This employee already has an open checklist of this kind'],
+  review_cycles_name_key: ['name', 'A review cycle with this name already exists'],
+  policies_title_key: ['title', 'A policy with this title already exists'],
 };
 
 export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<FastifyInstance> {
@@ -96,5 +106,9 @@ export async function buildApp(opts: { config: AppConfig; db: DB }): Promise<Fas
   await app.register(attendanceRoutes);
   await app.register(compensationRoutes);
   await app.register(payrollRoutes);
+  await app.register(recruitmentRoutes);
+  await app.register(lifecycleRoutes);
+  await app.register(performanceRoutes);
+  await app.register(serviceRoutes);
   return app;
 }

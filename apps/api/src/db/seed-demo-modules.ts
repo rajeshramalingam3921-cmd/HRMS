@@ -4,6 +4,7 @@
  * so it can be re-run after new modules ship without touching anything else.
  * Never runs against a company that is not flagged is_demo.
  */
+import { startChecklist } from '../lib/lifecycle.js';
 import type { DB } from './index.js';
 import { computeMetrics, ruleOf } from '../lib/attendance.js';
 import { addDays, localParts, weekday, zonedToUtc } from '../lib/calendar.js';
@@ -141,5 +142,93 @@ export async function seedDemoModules(db: DB, encrypt: (plain: string) => string
     ]).execute();
     done.push(`payroll setup and sample compensation for ${payEmps.length} employees`);
   }
+
+  // ---- Talent and service (Phase 5): sample records only, clearly labelled
+  if (!(await db.selectFrom('checklist_templates').select('id').where('company_id', '=', cid).executeTakeFirst())) {
+    const user = async (email: string) => (await db.selectFrom('users').select('id').where('email', '=', email).executeTakeFirstOrThrow()).id;
+    const hrAdmin = await user('hr.admin@demo.peopleos.local');
+    const recruiter = await user('recruiter@demo.peopleos.local');
+    const teamLead = await user('team.lead@demo.peopleos.local');
+    const empUser = await user('employee@demo.peopleos.local');
+    const dept = async (code: string) => (await db.selectFrom('departments').select('id').where('company_id', '=', cid).where('code', '=', code).executeTakeFirstOrThrow()).id;
+    const eng = await dept('ENG');
+
+    const [onT, offT] = await db.insertInto('checklist_templates').values([
+      { company_id: cid, kind: 'ONBOARDING', name: 'Standard onboarding' },
+      { company_id: cid, kind: 'OFFBOARDING', name: 'Standard exit' },
+    ]).returning('id').execute();
+    await db.insertInto('checklist_template_tasks').values([
+      { company_id: cid, template_id: onT!.id, title: 'Prepare laptop and accounts', assignee: 'IT', due_offset_days: -2, sort_order: 0 },
+      { company_id: cid, template_id: onT!.id, title: 'Collect signed offer letter and ID proof', assignee: 'HR', due_offset_days: 0, sort_order: 1 },
+      { company_id: cid, template_id: onT!.id, title: 'Read and acknowledge company policies', assignee: 'EMPLOYEE', due_offset_days: 3, sort_order: 2 },
+      { company_id: cid, template_id: onT!.id, title: 'Introduce team and assign a buddy', assignee: 'MANAGER', due_offset_days: 1, sort_order: 3 },
+      { company_id: cid, template_id: onT!.id, title: 'Set 90-day goals', assignee: 'MANAGER', due_offset_days: 14, sort_order: 4 },
+      { company_id: cid, template_id: offT!.id, title: 'Knowledge transfer and handover', assignee: 'MANAGER', due_offset_days: -5, sort_order: 0 },
+      { company_id: cid, template_id: offT!.id, title: 'Return laptop and access card', assignee: 'IT', due_offset_days: 0, sort_order: 1 },
+      { company_id: cid, template_id: offT!.id, title: 'Exit interview', assignee: 'HR', due_offset_days: -1, sort_order: 2 },
+      { company_id: cid, template_id: offT!.id, title: 'Full and final settlement review', assignee: 'HR', due_offset_days: 15, sort_order: 3 },
+    ]).execute();
+
+    // Onboarding for the most recent joiner
+    const newest = await db.selectFrom('employees').select(['id', 'date_of_joining']).where('company_id', '=', cid).where('status', '=', 'PROBATION')
+      .orderBy('date_of_joining', 'desc').executeTakeFirst();
+    if (newest) {
+      await db.transaction().execute((trx) => startChecklist(trx, { companyId: cid, employeeId: newest.id, templateId: onT!.id, anchorDate: newest.date_of_joining, userId: hrAdmin, kind: 'ONBOARDING' }));
+    }
+
+    // Recruitment: one approved requisition with a small pipeline, one awaiting approval
+    const [open] = await db.insertInto('job_requisitions').values([
+      { company_id: cid, title: 'Senior Software Engineer (sample)', department_id: eng, openings: 2, employment_type: 'FULL_TIME', status: 'OPEN',
+        description: 'Sample requisition for the demo company.', requested_by: recruiter, decided_by: hrAdmin, decided_at: new Date(), decision_note: 'Budget approved (sample)' },
+      { company_id: cid, title: 'QA Intern (sample)', department_id: eng, openings: 1, employment_type: 'INTERN', status: 'PENDING_APPROVAL',
+        description: 'Sample requisition waiting for approval.', requested_by: recruiter },
+    ]).returning('id').execute();
+    const cands: [string, string, 'APPLIED' | 'SCREENING' | 'INTERVIEW' | 'OFFER'][] = [
+      ['Sample Candidate One', 'candidate.one@example.invalid', 'APPLIED'],
+      ['Sample Candidate Two', 'candidate.two@example.invalid', 'SCREENING'],
+      ['Sample Candidate Three', 'candidate.three@example.invalid', 'INTERVIEW'],
+      ['Sample Candidate Four', 'candidate.four@example.invalid', 'OFFER'],
+    ];
+    for (const [name, email, stage] of cands) {
+      const row = await db.insertInto('candidates').values({ company_id: cid, requisition_id: open!.id, full_name: name, email, stage, source: 'JOB_BOARD', created_by: recruiter, notes: 'Demo data' })
+        .returning('id').executeTakeFirstOrThrow();
+      await db.insertInto('candidate_stage_events').values({ company_id: cid, candidate_id: row.id, from_stage: null, to_stage: 'APPLIED', created_by: recruiter }).execute();
+      if (stage !== 'APPLIED') await db.insertInto('candidate_stage_events').values({ company_id: cid, candidate_id: row.id, from_stage: 'APPLIED', to_stage: stage, created_by: recruiter }).execute();
+      if (stage === 'INTERVIEW') {
+        await db.insertInto('interviews').values({ company_id: cid, candidate_id: row.id, round_name: 'Technical round', scheduled_at: new Date(Date.now() + 2 * 86400_000), interviewer_user_id: teamLead, created_by: recruiter }).execute();
+      }
+    }
+
+    // Policies (sample text, published) and an announcement
+    const pol = await db.insertInto('policies').values([
+      { company_id: cid, title: 'Leave policy (sample)', category: 'LEAVE', requires_ack: true, status: 'PUBLISHED', current_version: 1, created_by: hrAdmin,
+        draft_body: SAMPLE_LEAVE_POLICY },
+      { company_id: cid, title: 'Attendance and working hours (sample)', category: 'ATTENDANCE', requires_ack: false, status: 'PUBLISHED', current_version: 1, created_by: hrAdmin,
+        draft_body: SAMPLE_ATTENDANCE_POLICY },
+    ]).returning(['id', 'draft_body']).execute();
+    await db.insertInto('policy_versions').values(pol.map((p) => ({ company_id: cid, policy_id: p.id, version: 1, body: p.draft_body, effective_from: `${year}-01-01`, published_by: hrAdmin, change_note: 'Sample policy for the demo company' }))).execute();
+    await db.insertInto('announcements').values({ company_id: cid, title: 'Welcome to the PeopleOS demo', body: 'Everything in this company is sample data. Nothing here is sent to anyone or paid to anyone.', pinned: true, created_by: hrAdmin }).execute();
+
+    // A helpdesk ticket from the demo employee
+    await db.insertInto('helpdesk_tickets').values({ company_id: cid, raised_by: empUser, category: 'LEAVE', subject: 'How is earned leave credited? (sample)',
+      description: 'Sample ticket for the demo company.', priority: 'LOW', due_at: new Date(Date.now() + 120 * 3600_000) }).execute();
+    done.push('recruitment pipeline, checklists, policies, an announcement and a helpdesk ticket');
+  }
   return done;
 }
+
+const SAMPLE_LEAVE_POLICY = `SAMPLE POLICY FOR THE DEMO COMPANY. Not legal advice; not a statement of statutory entitlements.
+
+1. Casual leave: 12 days per calendar year, credited on 1 January. Half days are allowed. Unused casual leave lapses at year end.
+2. Sick leave: 12 days per calendar year. Half days are allowed. A medical certificate may be requested for more than 2 consecutive days.
+3. Earned leave: 15 days per year, credited monthly (1.25 days a month). Up to 30 days carry forward to the next year.
+4. Leave without pay can be applied when no balance is available. It reduces pay for the days taken.
+5. Apply in PeopleOS before the leave where possible. Your reporting manager approves the request.
+6. Weekly offs and company holidays inside a leave period are not counted as leave.`;
+
+const SAMPLE_ATTENDANCE_POLICY = `SAMPLE POLICY FOR THE DEMO COMPANY.
+
+1. The General shift runs 09:30 to 18:30, Monday to Friday.
+2. Check in and check out in PeopleOS each working day. A check-in more than 15 minutes after shift start is marked late.
+3. If you forgot to check in or out, raise an attendance correction with a reason. Your manager approves it.
+4. Location and biometric checks are not used in this demo.`;
