@@ -20,12 +20,12 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar onOpenMobileNav={() => setMobileOpen(true)} />
         {me?.activeCompany?.isDemo && (
-          <div className="flex items-center gap-2 border-b border-line bg-warning-soft px-5 py-1.5 text-[13px] text-warning" role="note">
+          <div className="flex items-center gap-2 border-b border-warning/15 bg-warning-soft px-6 py-1.5 text-[13px] text-warning" role="note">
             <FlaskConical className="size-4" aria-hidden />
             <span><strong className="font-semibold">Demo data.</strong> This company contains sample records for evaluation only.</span>
           </div>
         )}
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 focus:outline-none sm:px-6">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-7 focus:outline-none sm:px-8">
           <Outlet />
         </main>
       </div>

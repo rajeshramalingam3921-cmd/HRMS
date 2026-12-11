@@ -4,7 +4,7 @@ import { twMerge } from 'tailwind-merge';
 
 const control =
   'w-full rounded-[var(--radius-control)] border bg-surface px-3 text-sm text-ink placeholder:text-muted/70 ' +
-  'transition-colors focus:outline-none focus:ring-2 focus:ring-focus/40 focus:border-focus disabled:bg-surface-2 disabled:text-muted';
+  'transition-colors hover:border-muted/40 focus:outline-none focus:ring-2 focus:ring-focus/40 focus:border-focus disabled:bg-surface-2 disabled:text-muted';
 
 export function Field({ label, error, hint, required, children, className }: {
   label: string; error?: string; hint?: string; required?: boolean; className?: string;

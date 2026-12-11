@@ -128,7 +128,7 @@ export function EmployeesPage() {
                   <tr key={e.id} className="hover:bg-surface-2">
                     <Td>
                       <Link to={`/employees/${e.id}`} className="group flex items-center gap-3">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-ink" aria-hidden>{initials(e.fullName)}</span>
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary" aria-hidden>{initials(e.fullName)}</span>
                         <span className="min-w-0">
                           <span className="block truncate font-medium text-ink group-hover:underline">{e.fullName}</span>
                           <span className="block truncate text-xs text-muted">{e.designationTitle ?? 'No designation'}</span>

@@ -36,7 +36,7 @@ exits, performance, learning, helpdesk, policies, reports and an optional policy
 | Announcements & policies | Company or department announcements (in-app only); versioned policy library with per-version acknowledgement; published versions are append-only |
 | Reports | Seven CSV reports (headcount, leave balances, attendance, payroll summary, recruitment pipeline, training status, helpdesk SLA). Each needs `report.export` plus the module's read permission, follows the caller's data scope, includes personal fields only with `employee.sensitive.read`, escapes spreadsheet formulas and is audited |
 | Policy assistant | Optional Q&A over the company's published policies using the Claude API. Off unless `ANTHROPIC_API_KEY` is set. It receives no employee, pay or other restricted data, cites the policies it used, never decides individual cases, and is audited without storing question or answer text |
-| UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
+| UI | Design system (navy and royal-blue professional theme), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
 
 
 ## Stack

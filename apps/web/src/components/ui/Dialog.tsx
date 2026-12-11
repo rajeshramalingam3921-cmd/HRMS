@@ -20,7 +20,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       onClose={onClose}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       aria-labelledby="dialog-title"
-      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-[var(--radius-card)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-navy/40`}
+      className={`m-auto w-[calc(100%-2rem)] ${width} rounded-[var(--radius-card)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-navy/45 backdrop:backdrop-blur-[2px]`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
