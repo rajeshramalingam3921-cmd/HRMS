@@ -69,6 +69,10 @@ export const PERMISSIONS = [
   'performance.self',
   'performance.review', // manager reviews within data scope
   'performance.manage',
+  'learning.self', // own courses, certifications and skills
+  'learning.read', // learning records of employees in data scope
+  'learning.assign', // assign courses to employees in data scope
+  'learning.manage', // course and skill catalog, company-wide assignment, certification verification
   // Service
   'helpdesk.raise',
   'helpdesk.manage',
@@ -99,8 +103,8 @@ export interface RoleDefinition {
 }
 
 const ALL: readonly Permission[] = PERMISSIONS;
-const SELF_SERVICE: Permission[] = ['org.read', 'employee.read', 'leave.self', 'attendance.self', 'payslip.self', 'performance.self', 'helpdesk.raise', 'ai.use'];
-const MANAGER: Permission[] = [...SELF_SERVICE, 'dashboard.read', 'leave.read', 'leave.approve', 'attendance.read', 'attendance.approve', 'performance.review', 'recruitment.interview'];
+const SELF_SERVICE: Permission[] = ['org.read', 'employee.read', 'leave.self', 'attendance.self', 'payslip.self', 'performance.self', 'helpdesk.raise', 'ai.use', 'learning.self'];
+const MANAGER: Permission[] = [...SELF_SERVICE, 'dashboard.read', 'leave.read', 'leave.approve', 'attendance.read', 'attendance.approve', 'performance.review', 'recruitment.interview', 'learning.read', 'learning.assign'];
 
 export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
   SUPER_ADMIN: { permissions: ALL, employeeScope: 'company' },
@@ -111,7 +115,7 @@ export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
       'employee.sensitive.update', 'audit.read', 'leave.read', 'leave.approve', 'leave.manage', 'attendance.read',
       'attendance.approve', 'attendance.manage', 'compensation.read', 'payroll.read', 'recruitment.read',
       'recruitment.manage', 'recruitment.interview', 'lifecycle.manage', 'performance.review', 'performance.manage',
-      'helpdesk.manage', 'announcement.manage', 'policy.manage', 'report.export',
+      'helpdesk.manage', 'announcement.manage', 'policy.manage', 'report.export', 'learning.read', 'learning.assign', 'learning.manage',
     ],
     employeeScope: 'company',
   },
@@ -120,6 +124,7 @@ export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
       ...SELF_SERVICE, 'dashboard.read', 'employee.create', 'employee.update', 'employee.sensitive.read',
       'leave.read', 'leave.approve', 'leave.manage', 'attendance.read', 'attendance.approve', 'attendance.manage',
       'recruitment.read', 'recruitment.manage', 'recruitment.interview', 'lifecycle.manage', 'helpdesk.manage',
+      'learning.read', 'learning.assign', 'learning.manage',
     ],
     employeeScope: 'company',
   },
@@ -140,7 +145,7 @@ export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
   AUDITOR: {
     permissions: [
       'dashboard.read', 'org.read', 'employee.read', 'audit.read', 'leave.read', 'attendance.read', 'payroll.read',
-      'recruitment.read', 'report.export',
+      'recruitment.read', 'report.export', 'learning.read',
     ],
     employeeScope: 'company',
   },

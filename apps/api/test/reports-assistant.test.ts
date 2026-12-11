@@ -38,7 +38,7 @@ afterAll(async () => ctx.close());
 describe('reports', () => {
   it('lists only the reports the caller may run', async () => {
     const hr = (await c.HR_ADMIN!.get('/api/reports')).body.map((r: { id: string }) => r.id);
-    expect(hr).toEqual(['headcount', 'leave-balances', 'attendance', 'payroll-summary', 'recruitment', 'helpdesk-sla']);
+    expect(hr).toEqual(['headcount', 'leave-balances', 'attendance', 'payroll-summary', 'recruitment', 'training', 'helpdesk-sla']);
     const pay = (await c.PAYROLL_MANAGER!.get('/api/reports')).body.map((r: { id: string }) => r.id);
     expect(pay).toEqual(['headcount', 'leave-balances', 'attendance', 'payroll-summary']);
     const aud = (await c.AUDITOR!.get('/api/reports')).body.map((r: { id: string }) => r.id);

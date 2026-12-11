@@ -79,6 +79,7 @@ export interface Client {
   get: (url: string) => Promise<{ status: number; body: any }>;
   post: (url: string, payload?: unknown) => Promise<{ status: number; body: any }>;
   patch: (url: string, payload?: unknown) => Promise<{ status: number; body: any }>;
+  put: (url: string, payload?: unknown) => Promise<{ status: number; body: any }>;
   cookie: string;
   csrf: string;
 }
@@ -89,7 +90,7 @@ export async function login(app: FastifyInstance, email: string, password = PASS
   const setCookie = res.cookies.find((c) => c.name === 'pos_session')!;
   const cookie = `pos_session=${setCookie.value}`;
   const csrf = res.json().csrfToken as string;
-  const call = async (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) => {
+  const call = async (method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string, payload?: unknown) => {
     const r = await app.inject({ method, url, payload: payload as any, headers: { cookie, 'x-csrf-token': csrf } });
     return { status: r.statusCode, body: r.body ? r.json() : null };
   };
@@ -98,5 +99,6 @@ export async function login(app: FastifyInstance, email: string, password = PASS
     get: (u) => call('GET', u),
     post: (u, p) => call('POST', u, p ?? {}),
     patch: (u, p) => call('PATCH', u, p ?? {}),
+    put: (u, p) => call('PUT', u, p ?? {}),
   };
 }

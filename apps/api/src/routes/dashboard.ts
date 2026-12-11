@@ -118,10 +118,22 @@ export async function dashboardRoutes(app: FastifyInstance) {
       helpdesk = { open: h.open, overdue: h.overdue, unassigned: h.unassigned };
     }
 
+    let learning: DashboardSummary['learning'] = null;
+    if (auth.permissions.has('learning.read') || auth.permissions.has('learning.manage')) {
+      const inScope = scoped().select('e.id');
+      const l = await db.selectNoFrom([
+        sql<number>`(SELECT count(*) FROM course_enrollments x WHERE x.employee_id IN (${inScope}) AND x.status IN ('ASSIGNED','IN_PROGRESS') AND x.due_date < current_date)::int`.as('overdue'),
+        sql<number>`(SELECT count(*) FROM certifications k WHERE k.employee_id IN (${inScope}) AND k.expires_on BETWEEN current_date AND current_date + 60 AND k.status = 'VERIFIED')::int`.as('expiring'),
+        sql<number>`(SELECT count(*) FROM certifications k WHERE k.company_id = ${auth.companyId} AND k.status = 'PENDING' AND k.employee_id <> ${auth.employeeId ?? '00000000-0000-0000-0000-000000000000'})::int`.as('pending'),
+      ]).executeTakeFirstOrThrow();
+      learning = { overdueCourses: l.overdue, expiringCertifications: l.expiring, pendingVerifications: auth.permissions.has('learning.manage') ? l.pending : 0 };
+    }
+
     return {
       asOf: new Date().toISOString(),
       recruitment,
       helpdesk,
+      learning,
       today,
       pendingApprovals,
       scope: auth.employeeScope ?? 'self',

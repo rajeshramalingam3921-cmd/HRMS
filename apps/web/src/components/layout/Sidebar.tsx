@@ -51,12 +51,10 @@ export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose }: {
                           'flex items-center gap-2.5 rounded-md text-[13.5px] transition-colors',
                           compact ? 'justify-center px-0 py-2' : 'px-2.5 py-1.5',
                           isActive ? 'bg-sidebar-active font-medium text-white' : 'hover:bg-white/5 hover:text-white',
-                          item.planned && !isActive && 'text-sidebar-text/70',
                         )}
                       >
                         <item.icon className="size-[17px] shrink-0" aria-hidden />
                         {compact ? <span className="sr-only">{item.label}</span> : <span className="flex-1 truncate">{item.label}</span>}
-                        {!compact && item.planned && <span className="rounded bg-white/10 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide">Planned</span>}
                       </NavLink>
                     </li>
                   ))}

@@ -4,9 +4,9 @@
 
 An enterprise HRMS for businesses in India, designed to expand internationally. It covers secure multi-tenant
 authentication and RBAC, company structure, Employee 360, leave and attendance, payroll, recruitment, onboarding and
-exits, performance, helpdesk, policies, reports and an optional policy assistant — on an append-only audit trail.
+exits, performance, learning, helpdesk, policies, reports and an optional policy assistant — on an append-only audit trail.
 
-> Status: **Phases 1–6 delivered (foundation, security & admin, leave & attendance, payroll, talent & service, reports & policy assistant).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
+> Status: **Phases 1–7 delivered (foundation, security & admin, leave & attendance, payroll, talent & service, reports & policy assistant, learning).** This is not yet a release candidate. See [docs/AUDIT.md](docs/AUDIT.md)
 > for the audit, the phased roadmap and known limitations.
 
 ## What works today
@@ -31,13 +31,13 @@ exits, performance, helpdesk, policies, reports and an optional policy assistant
 | Recruitment | Job requisitions approved by someone other than the requester; candidate pipeline with human-recorded stage changes (rejection needs a reason); interviews with feedback from the assigned interviewer only; offers with maker-checker approval; hiring creates a probation employee (compensation is never copied from the offer) |
 | Onboarding & exits | Checklist templates with HR/IT/manager/employee tasks and due offsets; onboarding on hire; offboarding sets the notice period, and the exit completes only after every task is done and the exit date has passed; optional access revocation |
 | Performance | Review cycles; goals; self-review → manager review → employee acknowledgement, with the manager's assessment hidden until completed |
+| Learning | Course catalog (mandatory flags, recertification periods); self-enrollment and assignment by managers within their scope or by HR; completion recorded by the employee or a manager and confirmed by someone else; certifications verified by HR (never by their owner) with expiry tracking; skills catalog with self-assessed levels and a team skills matrix |
 | Helpdesk | HR tickets with priority-based resolution targets, assignment to helpdesk staff, internal notes hidden from the requester |
 | Announcements & policies | Company or department announcements (in-app only); versioned policy library with per-version acknowledgement; published versions are append-only |
-| Reports | Six CSV reports (headcount, leave balances, attendance, payroll summary, recruitment pipeline, helpdesk SLA). Each needs `report.export` plus the module's read permission, follows the caller's data scope, includes personal fields only with `employee.sensitive.read`, escapes spreadsheet formulas and is audited |
+| Reports | Seven CSV reports (headcount, leave balances, attendance, payroll summary, recruitment pipeline, training status, helpdesk SLA). Each needs `report.export` plus the module's read permission, follows the caller's data scope, includes personal fields only with `employee.sensitive.read`, escapes spreadsheet formulas and is audited |
 | Policy assistant | Optional Q&A over the company's published policies using the Claude API. Off unless `ANTHROPIC_API_KEY` is set. It receives no employee, pay or other restricted data, cites the policies it used, never decides individual cases, and is audited without storing question or answer text |
 | UI | Design system (navy/silver-blue), collapsible sidebar, mobile drawer, global search (Ctrl/Cmd K), breadcrumbs, skeletons, empty states, confirmation dialogs, toasts, dark mode, keyboard and screen-reader support |
 
-Learning is the only module still listed under "Planned modules"; its page says it is not enabled yet and shows no data.
 
 ## Stack
 

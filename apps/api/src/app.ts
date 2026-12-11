@@ -24,6 +24,7 @@ import { lifecycleRoutes } from './routes/lifecycle.js';
 import { performanceRoutes } from './routes/performance.js';
 import { serviceRoutes } from './routes/service.js';
 import { reportRoutes } from './routes/reports.js';
+import { learningRoutes } from './routes/learning.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { createAnthropicAssistant, type AssistantClient } from './lib/assistant.js';
 import { Encryptor } from './lib/crypto.js';
@@ -44,6 +45,9 @@ const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   checklists_open_uq: ['templateId', 'This employee already has an open checklist of this kind'],
   review_cycles_name_key: ['name', 'A review cycle with this name already exists'],
   policies_title_key: ['title', 'A policy with this title already exists'],
+  courses_title_key: ['title', 'A course with this title already exists'],
+  enrollments_live_uq: ['courseId', 'Already enrolled in this course'],
+  skills_name_key: ['name', 'This skill already exists'],
 };
 
 export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: AssistantClient | null }): Promise<FastifyInstance> {
@@ -116,6 +120,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: As
   await app.register(lifecycleRoutes);
   await app.register(performanceRoutes);
   await app.register(serviceRoutes);
+  await app.register(learningRoutes);
   await app.register(reportRoutes);
   await app.register(assistantRoutes);
   return app;

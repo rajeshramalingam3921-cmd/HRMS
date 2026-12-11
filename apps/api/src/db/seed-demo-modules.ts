@@ -214,6 +214,36 @@ export async function seedDemoModules(db: DB, encrypt: (plain: string) => string
       description: 'Sample ticket for the demo company.', priority: 'LOW', due_at: new Date(Date.now() + 120 * 3600_000) }).execute();
     done.push('recruitment pipeline, checklists, policies, an announcement and a helpdesk ticket');
   }
+  // ---- Learning (Phase 7): sample catalog, assignments, a certification and skills
+  if (!(await db.selectFrom('courses').select('id').where('company_id', '=', cid).executeTakeFirst())) {
+    const userId = async (email: string) => (await db.selectFrom('users').select('id').where('email', '=', email).executeTakeFirstOrThrow()).id;
+    const hrAdmin = await userId('hr.admin@demo.peopleos.local');
+    const empUser = await userId('employee@demo.peopleos.local');
+    const me = await db.selectFrom('employees').select('id').where('company_id', '=', cid).where('user_id', '=', empUser).executeTakeFirst();
+    const courses = await db.insertInto('courses').values([
+      { company_id: cid, title: 'Prevention of sexual harassment awareness (sample)', category: 'COMPLIANCE', delivery: 'VIRTUAL', duration_hours: 2, is_mandatory: true, validity_months: 12,
+        description: 'Sample mandatory course for the demo company.', created_by: hrAdmin },
+      { company_id: cid, title: 'Information security basics (sample)', category: 'COMPLIANCE', delivery: 'ONLINE', duration_hours: 1.5, is_mandatory: true, validity_months: 12,
+        description: 'Sample course: passwords, phishing and handling personal data.', created_by: hrAdmin },
+      { company_id: cid, title: 'Giving effective feedback (sample)', category: 'LEADERSHIP', delivery: 'CLASSROOM', duration_hours: 4, created_by: hrAdmin },
+      { company_id: cid, title: 'SQL for analysts (sample)', category: 'TECHNICAL', delivery: 'EXTERNAL', provider: 'Sample provider', duration_hours: 12, created_by: hrAdmin },
+    ]).returning('id').execute();
+    const active = await db.selectFrom('employees').select('id').where('company_id', '=', cid).where('status', 'in', ['ACTIVE', 'PROBATION']).orderBy('employee_code').limit(12).execute();
+    const due = (days: number) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+    await db.insertInto('course_enrollments').values(active.map((e, i) => ({
+      company_id: cid, course_id: courses[0]!.id, employee_id: e.id, source: 'ASSIGNED' as const, assigned_by: hrAdmin, due_date: due(i % 3 === 0 ? -5 : 20),
+    }))).execute();
+    if (me) {
+      await db.insertInto('course_enrollments').values({ company_id: cid, course_id: courses[1]!.id, employee_id: me.id, source: 'ASSIGNED', assigned_by: hrAdmin, due_date: due(14) })
+        .onConflict((oc) => oc.doNothing()).execute();
+      await db.insertInto('certifications').values({ company_id: cid, employee_id: me.id, name: 'Sample cloud practitioner certificate', issuer: 'Sample issuer',
+        issued_on: `${year - 1}-03-10`, expires_on: due(45), created_by: empUser }).execute();
+    }
+    const skills = await db.insertInto('skills').values(['TypeScript', 'SQL', 'Data analysis', 'Stakeholder communication', 'Recruiting']
+      .map((n, i) => ({ company_id: cid, name: n, category: i < 3 ? 'Technical' : 'Professional' }))).returning('id').execute();
+    if (me) await db.insertInto('employee_skills').values([{ company_id: cid, employee_id: me.id, skill_id: skills[0]!.id, level: 3 }, { company_id: cid, employee_id: me.id, skill_id: skills[1]!.id, level: 2 }]).execute();
+    done.push('learning catalog, assignments, a certification and skills');
+  }
   return done;
 }
 

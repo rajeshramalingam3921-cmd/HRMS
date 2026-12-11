@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowRight, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, Inbox, LifeBuoy, RefreshCw, Table2, UserMinus, UserPlus, Users, type LucideIcon,
+  ArrowRight, BadgeCheck, BriefcaseBusiness, CalendarCheck, CalendarDays, Clock, GraduationCap, Inbox, LifeBuoy, RefreshCw, Table2, UserMinus, UserPlus, Users, type LucideIcon,
 } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type DashboardSummary } from '@peopleos/shared';
 import { api } from '../lib/api';
@@ -219,7 +219,7 @@ export function DashboardPage() {
             </Card>
             <Card>
               <CardHeader title="Talent & service" description="Live counts for the modules you can see" />
-              {!data.recruitment && !data.helpdesk ? <p className="px-4 pb-4 text-sm text-muted">Your role does not include recruitment or helpdesk figures.</p> : (
+              {!data.recruitment && !data.helpdesk && !data.learning ? <p className="px-4 pb-4 text-sm text-muted">Your role does not include recruitment, helpdesk or learning figures.</p> : (
                 <ul className="divide-y divide-line">
                   {([
                     ...(data.recruitment ? [
@@ -230,6 +230,11 @@ export function DashboardPage() {
                     ...(data.helpdesk ? [
                       ['Open helpdesk tickets', data.helpdesk.open, `${formatNumber(data.helpdesk.unassigned)} unassigned`, '/helpdesk?tab=queue', LifeBuoy],
                       ['Tickets past target', data.helpdesk.overdue, null, '/helpdesk?tab=queue', Clock],
+                    ] : []),
+                    ...(data.learning ? [
+                      ['Overdue course assignments', data.learning.overdueCourses, null, '/learning?tab=team', GraduationCap],
+                      ['Certifications expiring in 60 days', data.learning.expiringCertifications, null, '/learning?tab=team', BadgeCheck],
+                      ...(data.learning.pendingVerifications ? [['Certifications to verify', data.learning.pendingVerifications, null, '/learning?tab=verify', Inbox]] : []),
                     ] : []),
                   ] as [string, number, string | null, string, LucideIcon][]).map(([l, n, sub, to, Icon]) => (
                     <li key={l}>

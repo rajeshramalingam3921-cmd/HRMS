@@ -21,7 +21,8 @@ import { LoginPage } from './pages/Login';
 import { ResetPasswordPage } from './pages/ResetPassword';
 import { UsersPage } from './pages/Users';
 import { OrganizationPage } from './pages/Organization';
-import { NotFoundPage, PlannedModulePage } from './pages/Planned';
+import { NotFoundPage } from './pages/NotFound';
+import { LearningPage } from './pages/Learning';
 import { ReportsPage } from './pages/Reports';
 import { AssistantPage } from './pages/Assistant';
 import { CandidatePage, RecruitmentPage, RequisitionPage } from './pages/Recruitment';
@@ -96,7 +97,7 @@ export function App() {
         <Route path="users" element={<Gate permission="user.manage"><UsersPage /></Gate>} />
         <Route path="reports" element={<Gate permission="report.export"><ReportsPage /></Gate>} />
         <Route path="assistant" element={<Gate permission="ai.use"><AssistantPage /></Gate>} />
-        <Route path="modules/:module" element={<PlannedModulePage />} />
+        <Route path="learning" element={<GateAny permissions={['learning.self', 'learning.read', 'learning.manage']}><LearningPage /></GateAny>} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

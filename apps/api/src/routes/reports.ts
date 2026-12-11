@@ -26,6 +26,7 @@ const CATALOG: (ReportDefinition & { requires: Permission[] })[] = [
   { id: 'attendance', title: 'Attendance summary', description: 'Present, half-day and absent days, late arrivals, worked and overtime hours per employee for a date range.', params: 'range', requires: ['attendance.read'] },
   { id: 'payroll-summary', title: 'Payroll summary', description: 'Totals per payroll run for a year (no individual salaries).', params: 'year', requires: ['payroll.read'] },
   { id: 'recruitment', title: 'Recruitment pipeline', description: 'Requisitions with openings and candidate counts by stage.', params: 'none', requires: ['recruitment.read'] },
+  { id: 'training', title: 'Training status', description: 'Course enrollments in your scope with status, due date, completion and confirmation, plus certification expiry.', params: 'none', requires: ['learning.read'] },
   { id: 'helpdesk-sla', title: 'Helpdesk SLA', description: 'Tickets raised in a date range with priority, due time, first response, resolution and whether the SLA was met. Ticket text is not included.', params: 'range', requires: ['helpdesk.manage'] },
 ];
 
@@ -157,6 +158,31 @@ export async function reportRoutes(app: FastifyInstance) {
           const row = r as unknown as Record<string, number>;
           rows.push(csvRow([r.title, r.dept ?? '', r.employment_type, r.status, r.openings, new Date(r.created_at).toISOString().slice(0, 10), r.total, ...stages.map((s) => row[s] ?? 0)]));
         }
+        break;
+      }
+      case 'training': {
+        const list = await db.selectFrom('course_enrollments as x').innerJoin('courses as c', 'c.id', 'x.course_id')
+          .innerJoin('employees as e', 'e.id', 'x.employee_id').leftJoin('departments as d', 'd.id', 'e.department_id')
+          .select(['e.employee_code', 'e.first_name', 'e.last_name', 'd.name as dept', 'c.title', 'c.category', 'c.is_mandatory', 'x.source',
+            'x.status', 'x.due_date', 'x.completed_at', 'x.confirmed_at',
+            sql<boolean>`x.status IN ('ASSIGNED','IN_PROGRESS') AND x.due_date < current_date`.as('overdue')])
+          .where('x.company_id', '=', auth.companyId).where(employeeScopeFilter(auth)).where('x.status', '<>', 'CANCELLED')
+          .orderBy('e.employee_code').orderBy('c.title').execute();
+        rows = [csvRow(['Course enrollments']), csvRow(['Employee ID', 'Name', 'Department', 'Course', 'Category', 'Mandatory', 'Source', 'Status', 'Due', 'Overdue', 'Completed on', 'Completion confirmed'])];
+        for (const r of list) {
+          rows.push(csvRow([r.employee_code, name(r.first_name, r.last_name), r.dept ?? '', r.title, r.category, r.is_mandatory ? 'Yes' : 'No',
+            r.source === 'SELF' ? 'Self-enrolled' : 'Assigned', r.status, r.due_date ?? '', r.overdue ? 'Yes' : 'No',
+            r.completed_at ? new Date(r.completed_at).toISOString().slice(0, 10) : '', r.confirmed_at ? 'Yes' : r.completed_at ? 'Self-reported' : '']));
+        }
+        const certs = await db.selectFrom('certifications as k').innerJoin('employees as e', 'e.id', 'k.employee_id')
+          .select(['e.employee_code', 'e.first_name', 'e.last_name', 'k.name', 'k.issuer', 'k.issued_on', 'k.expires_on', 'k.status'])
+          .where('k.company_id', '=', auth.companyId).where(employeeScopeFilter(auth)).orderBy('e.employee_code').execute();
+        rows.push('', csvRow(['Certifications']), csvRow(['Employee ID', 'Name', 'Certification', 'Issuer', 'Issued', 'Expires', 'Verification', 'Expiry status']));
+        for (const k of certs) {
+          const exp = !k.expires_on ? 'No expiry' : k.expires_on < today ? 'Expired' : (Date.parse(k.expires_on) - Date.parse(today)) / 86_400_000 <= 60 ? 'Expiring within 60 days' : 'Valid';
+          rows.push(csvRow([k.employee_code, name(k.first_name, k.last_name), k.name, k.issuer, k.issued_on, k.expires_on ?? '', k.status, exp]));
+        }
+        filters = { enrollments: list.length, certifications: certs.length };
         break;
       }
       case 'helpdesk-sla': {

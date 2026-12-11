@@ -556,6 +556,32 @@ export interface PolicyAcknowledgmentsTable {
   id: Generated<string>; company_id: string; policy_version_id: string; user_id: string; acknowledged_at: TS;
 }
 
+// ---------------- Phase 7: learning ----------------
+export interface CoursesTable {
+  id: Generated<string>; company_id: string; title: string; description: string | null; category: string; delivery: string;
+  provider: string | null; url: string | null; duration_hours: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  is_mandatory: Generated<boolean>; validity_months: number | null; status: Generated<'ACTIVE' | 'ARCHIVED'>;
+  created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface CourseEnrollmentsTable {
+  id: Generated<string>; company_id: string; course_id: string; employee_id: string; source: 'ASSIGNED' | 'SELF';
+  assigned_by: string | null; due_date: NullDate; status: Generated<'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'>;
+  started_at: Date | null; completed_at: Date | null; completion_note: string | null; completed_by: string | null;
+  confirmed_by: string | null; confirmed_at: Date | null; cancelled_by: string | null; cancel_note: string | null;
+  created_at: TS; updated_at: TS;
+}
+export interface CertificationsTable {
+  id: Generated<string>; company_id: string; employee_id: string; name: string; issuer: string; credential_id: string | null;
+  issued_on: DateCol; expires_on: NullDate; status: Generated<'PENDING' | 'VERIFIED' | 'REJECTED'>; review_note: string | null;
+  verified_by: string | null; verified_at: Date | null; created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface SkillsTable {
+  id: Generated<string>; company_id: string; name: string; category: string | null; is_active: Generated<boolean>; created_at: TS;
+}
+export interface EmployeeSkillsTable {
+  company_id: string; employee_id: string; skill_id: string; level: number; updated_at: Generated<Date>;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -605,6 +631,11 @@ export interface Database {
   policies: PoliciesTable;
   policy_versions: PolicyVersionsTable;
   policy_acknowledgments: PolicyAcknowledgmentsTable;
+  courses: CoursesTable;
+  course_enrollments: CourseEnrollmentsTable;
+  certifications: CertificationsTable;
+  skills: SkillsTable;
+  employee_skills: EmployeeSkillsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

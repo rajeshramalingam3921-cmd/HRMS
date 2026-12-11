@@ -163,6 +163,7 @@ export interface DashboardSummary {
   pendingApprovals: { leave: number; attendance: number };
   recruitment: { openRequisitions: number; openPositions: number; activeCandidates: number; awaitingApproval: number } | null;
   helpdesk: { open: number; overdue: number; unassigned: number } | null;
+  learning: { overdueCourses: number; pendingVerifications: number; expiringCertifications: number } | null;
   /** Modules whose data does not exist yet. The UI shows these as not enabled rather than inventing numbers. */
   unavailableModules: string[];
 }
@@ -748,4 +749,75 @@ export interface AssistantAnswer {
   sources: AssistantSource[];
   /** The model declined or could not answer from the policies. */
   declined: boolean;
+}
+
+// ---------------- Phase 7: learning ----------------
+export interface Course {
+  id: string;
+  title: string;
+  description: string | null;
+  category: string;
+  delivery: string;
+  provider: string | null;
+  url: string | null;
+  durationHours: number | null;
+  isMandatory: boolean;
+  validityMonths: number | null;
+  status: 'ACTIVE' | 'ARCHIVED';
+  activeEnrollments: number;
+  completions: number;
+  /** The caller's own live or latest enrollment, if any. */
+  myEnrollment: { id: string; status: string; dueDate: string | null; completedAt: string | null } | null;
+}
+
+export interface Enrollment {
+  id: string;
+  courseId: string;
+  courseTitle: string;
+  category: string;
+  isMandatory: boolean;
+  url: string | null;
+  employeeId: string;
+  employeeName: string;
+  employeeCode: string;
+  source: 'ASSIGNED' | 'SELF';
+  assignedByName: string | null;
+  dueDate: string | null;
+  status: 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  startedAt: string | null;
+  completedAt: string | null;
+  completionNote: string | null;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+  /** Recertification date when the course has a validity period. */
+  validUntil: string | null;
+  overdue: boolean;
+  canProgress: boolean;
+  canConfirm: boolean;
+  canCancel: boolean;
+}
+
+export interface Certification {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  name: string;
+  issuer: string;
+  credentialId: string | null;
+  issuedOn: string;
+  expiresOn: string | null;
+  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  reviewNote: string | null;
+  verifiedByName: string | null;
+  verifiedAt: string | null;
+  expiry: 'NONE' | 'VALID' | 'EXPIRING' | 'EXPIRED';
+  canEdit: boolean;
+  canReview: boolean;
+}
+
+export interface Skill { id: string; name: string; category: string | null; isActive: boolean; holders: number }
+export interface MySkill { skillId: string; name: string; category: string | null; level: number; updatedAt: string }
+export interface SkillMatrix {
+  skills: { id: string; name: string }[];
+  employees: { id: string; name: string; code: string; levels: Record<string, number> }[];
 }

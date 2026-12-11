@@ -11,8 +11,6 @@ export interface NavItem {
   permission?: Permission;
   /** Shown when the user has any of these permissions. */
   anyOf?: Permission[];
-  /** Module not built yet: routes to an honest "planned" page. */
-  planned?: boolean;
 }
 
 export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
@@ -37,6 +35,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
     items: [
       { label: 'Recruitment', to: '/recruitment', icon: BriefcaseBusiness, anyOf: ['recruitment.read', 'recruitment.interview'] },
       { label: 'Onboarding & exits', to: '/lifecycle', icon: ClipboardList, anyOf: ['lifecycle.manage', 'performance.self'] },
+      { label: 'Learning', to: '/learning', icon: GraduationCap, anyOf: ['learning.self', 'learning.read', 'learning.manage'] },
     ],
   },
   {
@@ -45,12 +44,6 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { label: 'Payroll', to: '/payroll', icon: Wallet, permission: 'payroll.read' },
       { label: 'Reports', to: '/reports', icon: BarChart3, permission: 'report.export' },
       { label: 'Users & roles', to: '/users', icon: ShieldCheck, permission: 'user.manage' },
-    ],
-  },
-  {
-    title: 'Planned modules',
-    items: [
-      { label: 'Learning', to: '/modules/learning', icon: GraduationCap, planned: true },
     ],
   },
 ];

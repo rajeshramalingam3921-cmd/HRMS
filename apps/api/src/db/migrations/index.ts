@@ -4,6 +4,7 @@ import * as m0002 from './0002_security_admin.js';
 import * as m0003 from './0003_leave_attendance.js';
 import * as m0004 from './0004_payroll.js';
 import * as m0005 from './0005_talent.js';
+import * as m0006 from './0006_learning.js';
 
 /**
  * Migrations are registered explicitly (rather than read from disk) so they
@@ -16,6 +17,7 @@ const migrations: Record<string, Migration> = {
   '0003_leave_attendance': m0003,
   '0004_payroll': m0004,
   '0005_talent': m0005,
+  '0006_learning': m0006,
 };
 
 export const migrationProvider: MigrationProvider = {

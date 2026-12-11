@@ -562,3 +562,65 @@ export const policyPublishSchema = z.object({ effectiveFrom: isoDate, changeNote
 export const assistantQuestionSchema = z.object({
   question: z.string().trim().min(3, 'Ask a question of at least a few words').max(1000, 'Keep the question under 1,000 characters'),
 });
+
+// ---------------- Phase 7: learning ----------------
+export const COURSE_CATEGORIES = ['COMPLIANCE', 'TECHNICAL', 'LEADERSHIP', 'SOFT_SKILLS', 'SAFETY', 'PRODUCT', 'ONBOARDING', 'OTHER'] as const;
+export const COURSE_CATEGORY_LABELS: Record<(typeof COURSE_CATEGORIES)[number], string> = {
+  COMPLIANCE: 'Compliance', TECHNICAL: 'Technical', LEADERSHIP: 'Leadership', SOFT_SKILLS: 'Soft skills', SAFETY: 'Health & safety',
+  PRODUCT: 'Product', ONBOARDING: 'Onboarding', OTHER: 'Other',
+};
+export const COURSE_DELIVERIES = ['ONLINE', 'CLASSROOM', 'VIRTUAL', 'EXTERNAL'] as const;
+export const COURSE_DELIVERY_LABELS: Record<(typeof COURSE_DELIVERIES)[number], string> = {
+  ONLINE: 'Self-paced online', CLASSROOM: 'Classroom', VIRTUAL: 'Live virtual', EXTERNAL: 'External provider',
+};
+export const ENROLLMENT_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] as const;
+export const ENROLLMENT_STATUS_LABELS: Record<(typeof ENROLLMENT_STATUSES)[number], string> = {
+  ASSIGNED: 'Not started', IN_PROGRESS: 'In progress', COMPLETED: 'Completed', CANCELLED: 'Cancelled',
+};
+export const SKILL_LEVELS = [1, 2, 3, 4] as const;
+export const SKILL_LEVEL_LABELS: Record<number, string> = { 1: 'Beginner', 2: 'Working', 3: 'Advanced', 4: 'Expert' };
+
+const optionalUrl = z.union([
+  z.url({ protocol: /^https?$/, message: 'Use an http(s) link' }).max(500),
+  z.literal('').transform(() => null), z.null(),
+]).optional();
+
+export const courseSchema = z.object({
+  title: trimmed(200),
+  description: optionalText(4000),
+  category: z.enum(COURSE_CATEGORIES),
+  delivery: z.enum(COURSE_DELIVERIES),
+  provider: optionalText(160),
+  url: optionalUrl,
+  durationHours: z.union([z.number().positive('Must be more than 0').max(1000), z.null()]).optional(),
+  isMandatory: z.boolean().default(false),
+  validityMonths: z.union([z.number().int().min(1).max(120), z.null()]).optional(),
+});
+export const courseUpdateSchema = courseSchema.partial().extend({ status: z.enum(['ACTIVE', 'ARCHIVED']).optional() });
+export const assignCourseSchema = z.object({
+  employeeIds: z.array(z.uuid()).min(1, 'Choose at least one employee').max(500),
+  dueDate: optionalDate,
+});
+export const enrollmentActionSchema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('start') }),
+  z.object({ action: z.literal('complete'), note: optionalText(1000) }),
+  z.object({ action: z.literal('confirm') }),
+  z.object({ action: z.literal('cancel'), note: optionalText(500) }),
+]);
+export const certificationSchema = z.object({
+  employeeId: z.uuid().optional(),
+  name: trimmed(200),
+  issuer: trimmed(160),
+  credentialId: optionalText(120),
+  issuedOn: isoDate,
+  expiresOn: optionalDate,
+}).refine((v) => !v.expiresOn || v.expiresOn >= v.issuedOn, { message: 'Expiry must be on or after the issue date', path: ['expiresOn'] });
+export const certificationReviewSchema = z.object({
+  decision: z.enum(['VERIFIED', 'REJECTED']),
+  note: optionalText(500),
+}).refine((v) => v.decision === 'VERIFIED' || !!v.note, { message: 'Give a reason for rejecting', path: ['note'] });
+export const skillSchema = z.object({ name: trimmed(80), category: optionalText(80) });
+export const skillUpdateSchema = skillSchema.partial().extend({ isActive: z.boolean().optional() });
+export const mySkillsSchema = z.object({
+  skills: z.array(z.object({ skillId: z.uuid(), level: z.number().int().min(1).max(4) })).max(100),
+});
