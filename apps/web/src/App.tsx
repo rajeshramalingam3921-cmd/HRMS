@@ -8,6 +8,7 @@ import { Card } from './components/ui/Card';
 import { EmptyState } from './components/ui/Feedback';
 import { AccountPage } from './pages/Account';
 import { AuditLogPage } from './pages/AuditLog';
+import { PrivacyPage } from './pages/Privacy';
 import { DashboardPage } from './pages/Dashboard';
 import { EmployeeDetailPage } from './pages/EmployeeDetail';
 import { EmployeeFormPage } from './pages/EmployeeForm';
@@ -95,6 +96,7 @@ export function App() {
         <Route path="policies/:id" element={<PolicyPage />} />
         <Route path="organization" element={<Gate permission="org.read"><OrganizationPage /></Gate>} />
         <Route path="audit" element={<Gate permission="audit.read"><AuditLogPage /></Gate>} />
+        <Route path="privacy" element={<Gate permission="privacy.manage"><PrivacyPage /></Gate>} />
         <Route path="account" element={<AccountPage />} />
         <Route path="users" element={<Gate permission="user.manage"><UsersPage /></Gate>} />
         <Route path="reports" element={<Gate permission="report.export"><ReportsPage /></Gate>} />

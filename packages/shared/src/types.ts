@@ -1047,3 +1047,25 @@ export interface LearningAutomationOverview {
   /** Whether the built-in daily scheduler is on in this deployment, and its local run time. Cron may run the jobs instead. */
   schedule: { builtIn: boolean; time: string | null };
 }
+
+export type AnonymisationBlocker = 'OPEN_SETTLEMENT' | 'OPEN_PAYROLL' | 'OPEN_REQUEST';
+export interface AnonymisationCandidate {
+  employeeId: string; employeeCode: string; name: string; exitDate: string; eligibleSince: string; blockers: AnonymisationBlocker[];
+}
+export interface AnonymisationRequestItem {
+  id: string;
+  employee: { id: string; code: string; name: string };
+  status: 'REQUESTED' | 'COMPLETED' | 'REJECTED' | 'CANCELLED';
+  reason: string; requestedBy: string | null; requestedAt: string;
+  decidedBy: string | null; decidedAt: string | null; decisionNote: string | null;
+  summary: Record<string, number> | null;
+  /** The caller may approve or reject (a different person from the requester). */
+  canDecide: boolean;
+  canCancel: boolean;
+}
+export interface PrivacyOverview {
+  retentionYears: number | null;
+  today: string;
+  candidates: AnonymisationCandidate[];
+  requests: AnonymisationRequestItem[];
+}

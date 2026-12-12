@@ -1,6 +1,6 @@
 import {
   BarChart3, BookOpen, Bot, BriefcaseBusiness, CalendarCheck, CalendarDays, ClipboardList, GraduationCap, LayoutDashboard,
-  LifeBuoy, Network, ReceiptText, ScrollText, ShieldCheck, Target, Users, Wallet, type LucideIcon,
+  LifeBuoy, LockKeyhole, Network, ReceiptText, ScrollText, ShieldCheck, Target, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '@peopleos/shared';
 
@@ -44,6 +44,7 @@ export const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
       { label: 'Payroll', to: '/payroll', icon: Wallet, permission: 'payroll.read' },
       { label: 'Reports', to: '/reports', icon: BarChart3, permission: 'report.export' },
       { label: 'Users & roles', to: '/users', icon: ShieldCheck, permission: 'user.manage' },
+      { label: 'Privacy', to: '/privacy', icon: LockKeyhole, permission: 'privacy.manage' },
     ],
   },
 ];

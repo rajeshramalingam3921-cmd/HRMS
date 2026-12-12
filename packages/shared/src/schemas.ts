@@ -799,3 +799,13 @@ export const courseAssignmentRuleSchema = z.object({
   dueDays: z.number().int().min(1, '1 to 365 days').max(365, '1 to 365 days').default(30),
 });
 export const courseRuleUpdateSchema = z.object({ isActive: z.boolean().optional(), dueDays: z.number().int().min(1).max(365).optional() });
+
+// ---------- Privacy: retention and anonymisation ----------
+/** Years after the exit date that personal data is kept. null turns anonymisation off. No default is assumed. */
+export const privacySettingsSchema = z.object({ retentionYears: z.number().int().min(1).max(50).nullable() });
+export const anonymisationRequestSchema = z.object({ employeeId: z.uuid(), reason: z.string().trim().min(5, 'Give a reason of at least 5 characters').max(500) });
+export const anonymisationDecisionSchema = z.discriminatedUnion('decision', [
+  /** The approver retypes the employee code, because the change cannot be undone. */
+  z.object({ decision: z.literal('APPROVE'), confirmEmployeeCode: z.string().trim().min(1, 'Type the employee code to confirm') }),
+  z.object({ decision: z.literal('REJECT'), note: z.string().trim().min(3, 'Say why').max(500) }),
+]);

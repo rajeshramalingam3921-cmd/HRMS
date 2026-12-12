@@ -5,7 +5,7 @@
  * path directly: downloads go through an authorised, audited route.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
@@ -18,6 +18,8 @@ import { ScannerUnavailableError, type VirusScanner } from './virusScan.js';
 export interface FileStorage {
   put(key: string, data: Buffer): Promise<void>;
   get(key: string): Promise<Buffer>;
+  /** Permanently deletes the stored bytes. Missing files are ignored. */
+  remove(key: string): Promise<void>;
 }
 
 export class LocalFileStorage implements FileStorage {
@@ -33,6 +35,9 @@ export class LocalFileStorage implements FileStorage {
     await writeFile(p, data, { flag: 'wx', mode: 0o600 });
   }
   async get(key: string) { return readFile(this.path(key)); }
+  async remove(key: string) {
+    await unlink(this.path(key)).catch((err: NodeJS.ErrnoException) => { if (err.code !== 'ENOENT') throw err; });
+  }
 }
 
 export const ALLOWED_TYPES = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' } as const;
@@ -94,6 +99,7 @@ export async function storeUpload(db: Kysely<Database>, storage: FileStorage, en
 
 export async function loadFile(db: Kysely<Database>, storage: FileStorage, enc: Encryptor, companyId: string, fileId: string) {
   const f = await db.selectFrom('stored_files').selectAll().where('company_id', '=', companyId).where('id', '=', fileId).executeTakeFirstOrThrow();
+  if (f.removed_at) throw new AppError(410, 'FILE_REMOVED', 'This file was permanently removed when the person\'s personal data was anonymised.');
   const data = enc.decryptBytes(await storage.get(f.storage_key));
   if (createHash('sha256').update(data).digest('hex') !== f.sha256) throw new AppError(500, 'FILE_INTEGRITY', 'The stored file failed its integrity check.');
   return { name: f.original_name, type: f.content_type, data };

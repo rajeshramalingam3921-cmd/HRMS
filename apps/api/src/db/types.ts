@@ -21,6 +21,7 @@ export interface CompaniesTable {
   status: Generated<'ACTIVE' | 'SUSPENDED'>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  personal_data_retention_years: Generated<number | null>;
 }
 
 export interface BranchesTable {
@@ -134,6 +135,7 @@ export interface EmployeesTable {
   updated_by: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  anonymised_at: Generated<Date | null>;
 }
 
 export interface EmergencyContactsTable {
@@ -660,13 +662,18 @@ export interface FinalSettlementLinesTable {
 export interface StoredFilesTable {
   id: Generated<string>; company_id: string; storage_key: string; original_name: string; content_type: string; size_bytes: number;
   sha256: string; uploaded_by: string | null; created_at: TS;
-  scan_status: Generated<'CLEAN' | 'NOT_SCANNED'>; scanned_at: Date | null;
+  scan_status: Generated<'CLEAN' | 'NOT_SCANNED'>; scanned_at: Date | null; removed_at: Generated<Date | null>;
 }
 export interface EmployeeDocumentsTable {
   id: Generated<string>; company_id: string; employee_id: string; file_id: string; category: string; title: string; expires_on: NullDate;
   status: Generated<'ACTIVE' | 'ARCHIVED'>; uploaded_by: string | null; archived_by: string | null; archived_at: Date | null;
   archive_reason: string | null; created_at: TS;
   expiry_alert_stage: Generated<'SOON' | 'EXPIRED' | null>; expiry_alert_on: Generated<NullDate>;
+}
+export interface AnonymisationRequestsTable {
+  id: Generated<string>; company_id: string; employee_id: string; status: Generated<'REQUESTED' | 'COMPLETED' | 'REJECTED' | 'CANCELLED'>;
+  reason: string; requested_by: string; requested_at: TS; decided_by: string | null; decided_at: Date | null; decision_note: string | null;
+  summary: ColumnType<Record<string, number> | null, string | null | undefined, string | null>;
 }
 export interface ScheduledJobRunsTable {
   company_id: string; job: 'LEARNING_AUTOMATION' | 'EXPIRY_ALERTS'; run_date: DateCol; status: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
@@ -697,6 +704,7 @@ export interface Database {
   course_assignment_rules: CourseAssignmentRulesTable;
   learning_automation_runs: LearningAutomationRunsTable;
   scheduled_job_runs: ScheduledJobRunsTable;
+  anonymisation_requests: AnonymisationRequestsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;
