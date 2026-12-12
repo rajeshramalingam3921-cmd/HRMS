@@ -11,6 +11,7 @@ import * as m0012 from './0012_learning_automation.js';
 import * as m0013 from './0013_scheduled_jobs.js';
 import * as m0014 from './0014_file_scan_status.js';
 import * as m0015 from './0015_anonymisation.js';
+import * as m0016 from './0016_email_outbox.js';
 import * as m0011 from './0011_report_definitions.js';
 import * as m0010 from './0010_leave_approval_chain.js';
 import * as m0009 from './0009_documents.js';
@@ -36,6 +37,7 @@ const migrations: Record<string, Migration> = {
   '0013_scheduled_jobs': m0013,
   '0014_file_scan_status': m0014,
   '0015_anonymisation': m0015,
+  '0016_email_outbox': m0016,
 };
 
 export const migrationProvider: MigrationProvider = {

@@ -1,32 +1,25 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { randomBytes } from 'node:crypto';
-import { userCreateSchema, userUpdateSchema, type CompanyUser, type OneTimeLink } from '@peopleos/shared';
-import type { DB } from '../db/index.js';
+import { userCreateSchema, userUpdateSchema, type CompanyUser, type EmailOverview, type OneTimeLink } from '@peopleos/shared';
 import { hashPassword } from '../auth/password.js';
 import { requirePermission } from '../auth/plugin.js';
-import { hashToken, newToken } from '../auth/session.js';
+import { deliverAccountLink } from '../lib/accountLinks.js';
 import { writeAudit } from '../lib/audit.js';
 import { badRequest, forbidden, notFound } from '../lib/errors.js';
 import { parse } from '../lib/validate.js';
 
 const idParam = z.object({ id: z.uuid() });
-const INVITE_TTL_HOURS = 72;
-const RESET_TTL_HOURS = 2;
-
-async function issueLink(db: DB, req: FastifyRequest, baseUrl: string, userId: string, purpose: 'INVITE' | 'RESET'): Promise<OneTimeLink> {
-  const token = newToken();
-  const expiresAt = new Date(Date.now() + (purpose === 'INVITE' ? INVITE_TTL_HOURS : RESET_TTL_HOURS) * 3600_000);
-  // Only the newest link works.
-  await db.updateTable('password_reset_tokens').set({ used_at: new Date() }).where('user_id', '=', userId).where('used_at', 'is', null).execute();
-  await db.insertInto('password_reset_tokens').values({
-    token_hash: hashToken(token), user_id: userId, created_by: req.auth?.user.id ?? null, purpose, expires_at: expiresAt,
-  }).execute();
-  return { url: `${baseUrl.replace(/\/$/, '')}/reset-password#token=${token}`, expiresAt: expiresAt.toISOString() };
-}
-
 export async function userRoutes(app: FastifyInstance) {
   const { db, config } = app;
+
+  async function sendLink(companyId: string, actor: { id: string; fullName: string }, user: { id: string; email: string; full_name: string }, purpose: 'INVITE' | 'RESET'): Promise<OneTimeLink> {
+    const company = await db.selectFrom('companies').select('name').where('id', '=', companyId).executeTakeFirstOrThrow();
+    return deliverAccountLink(db, app.email, config.APP_BASE_URL, {
+      userId: user.id, toAddress: user.email, fullName: user.full_name, purpose, companyId, companyName: company.name,
+      createdBy: actor.id, createdByName: actor.fullName,
+    });
+  }
 
   async function linkEmployee(companyId: string, userId: string, employeeId: string | null | undefined) {
     if (employeeId === undefined) return;
@@ -72,7 +65,8 @@ export async function userRoutes(app: FastifyInstance) {
     await linkEmployee(auth.companyId, user.id, body.employeeId);
     await writeAudit(db, req, { action: 'user.added', entityType: 'user', entityId: user.id, changedFields: ['role', ...(body.employeeId ? ['employeeId'] : [])], metadata: { role: body.role } });
     // Existing accounts keep their password; only new accounts get an invite link.
-    const invite = created ? await issueLink(db, req, config.APP_BASE_URL, user.id, 'INVITE') : null;
+    const invite = created ? await sendLink(auth.companyId, auth.user, { id: user.id, email, full_name: body.fullName }, 'INVITE') : null;
+    if (invite) await writeAudit(db, req, { action: 'user.invite_issued', entityType: 'user', entityId: user.id, metadata: { delivery: invite.delivery } });
     return reply.code(201).send({ userId: user.id, invite });
   });
 
@@ -102,10 +96,25 @@ export async function userRoutes(app: FastifyInstance) {
     const { id } = parse(idParam, req.params);
     const m = await db.selectFrom('company_memberships').select('id').where('user_id', '=', id).where('company_id', '=', auth.companyId).executeTakeFirst();
     if (!m) throw notFound('User not found');
-    const target = await db.selectFrom('users').select('is_super_admin').where('id', '=', id).executeTakeFirstOrThrow();
+    const target = await db.selectFrom('users').select(['id', 'email', 'full_name', 'is_super_admin']).where('id', '=', id).executeTakeFirstOrThrow();
     if (target.is_super_admin && !auth.user.isSuperAdmin) throw forbidden('Only a super administrator can reset this account.');
-    const link = await issueLink(db, req, config.APP_BASE_URL, id, 'RESET');
-    await writeAudit(db, req, { action: 'user.reset_link_issued', entityType: 'user', entityId: id });
+    const link = await sendLink(auth.companyId, auth.user, target, 'RESET');
+    await writeAudit(db, req, { action: 'user.reset_link_issued', entityType: 'user', entityId: id, metadata: { delivery: link.delivery } });
     return link;
+  });
+
+  // Delivery log for this company's account emails: who, what kind, status. Never the body or link.
+  app.get('/api/users/email-log', async (req): Promise<EmailOverview> => {
+    const auth = requirePermission(req, 'user.manage');
+    const rows = await db.selectFrom('email_outbox')
+      .select(['id', 'kind', 'to_address', 'status', 'attempts', 'last_error', 'created_at', 'sent_at'])
+      .where('company_id', '=', auth.companyId).orderBy('created_at', 'desc').limit(50).execute();
+    return {
+      enabled: !!app.email,
+      items: rows.map((r) => ({
+        id: r.id, kind: r.kind, toAddress: r.to_address, status: r.status, attempts: r.attempts, lastError: r.last_error,
+        createdAt: new Date(r.created_at).toISOString(), sentAt: r.sent_at ? new Date(r.sent_at).toISOString() : null,
+      })),
+    };
   });
 }

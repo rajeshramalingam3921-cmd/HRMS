@@ -675,6 +675,14 @@ export interface AnonymisationRequestsTable {
   reason: string; requested_by: string; requested_at: TS; decided_by: string | null; decided_at: Date | null; decision_note: string | null;
   summary: ColumnType<Record<string, number> | null, string | null | undefined, string | null>;
 }
+export type EmailKind = 'INVITE' | 'PASSWORD_RESET';
+export type EmailStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+export interface EmailOutboxTable {
+  id: Generated<string>; company_id: string | null; kind: EmailKind; user_id: string | null; to_address: string; subject: string;
+  body_enc: string | null; status: Generated<EmailStatus>; attempts: Generated<number>; next_attempt_at: Timestamp; claimed_at: NullableTimestamp;
+  last_error: string | null; created_by: string | null; created_at: Timestamp; sent_at: NullableTimestamp;
+}
+
 export interface ScheduledJobRunsTable {
   company_id: string; job: 'LEARNING_AUTOMATION' | 'EXPIRY_ALERTS'; run_date: DateCol; status: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
   attempts: Generated<number>; summary: ColumnType<Record<string, number> | null, string | null | undefined, string | null>; error: string | null; started_at: TS; finished_at: Date | null;
@@ -704,6 +712,7 @@ export interface Database {
   course_assignment_rules: CourseAssignmentRulesTable;
   learning_automation_runs: LearningAutomationRunsTable;
   scheduled_job_runs: ScheduledJobRunsTable;
+  email_outbox: EmailOutboxTable;
   anonymisation_requests: AnonymisationRequestsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;

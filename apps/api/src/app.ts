@@ -34,6 +34,7 @@ import { documentRoutes } from './routes/documents.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { createAnthropicAssistant, type AssistantClient } from './lib/assistant.js';
 import { Encryptor } from './lib/crypto.js';
+import { EmailService, smtpTransport, type EmailTransport } from './lib/email.js';
 
 const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   employees_company_id_employee_code_key: ['employeeCode', 'This employee ID is already in use'],
@@ -58,7 +59,7 @@ const PG_CONSTRAINT_FIELDS: Record<string, [string, string]> = {
   skills_name_key: ['name', 'This skill already exists'],
 };
 
-export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: AssistantClient | null }): Promise<FastifyInstance> {
+export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: AssistantClient | null; emailTransport?: EmailTransport }): Promise<FastifyInstance> {
   const { config, db } = opts;
   const app = Fastify({
     trustProxy: config.TRUST_PROXY,
@@ -72,7 +73,15 @@ export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: As
 
   app.decorate('db', db);
   app.decorate('config', config);
-  app.decorate('encryptor', new Encryptor(config.DATA_ENCRYPTION_KEY));
+  const encryptor = new Encryptor(config.DATA_ENCRYPTION_KEY);
+  app.decorate('encryptor', encryptor);
+  // Email is off unless EMAIL_DELIVERY=smtp. The worker that sends is started by server.ts.
+  app.decorate('email', config.EMAIL_DELIVERY === 'smtp'
+    ? new EmailService(db, encryptor, opts.emailTransport ?? smtpTransport(config), config, {
+      info: (m) => app.log.info(m), error: (m) => app.log.error(m),
+    })
+    : null);
+  app.addHook('onClose', async () => { await app.email?.stop(); });
   // The assistant is off unless an API key is configured (or a client is injected, e.g. in tests).
   app.decorate('assistant', opts.assistant !== undefined ? opts.assistant
     : config.ANTHROPIC_API_KEY ? createAnthropicAssistant(config.ANTHROPIC_API_KEY, config.AI_ASSISTANT_MODEL) : null);

@@ -37,6 +37,27 @@ const envSchema = z.object({
   SCHEDULED_JOBS_TIME: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM (24-hour)').default('06:15'),
   /** How many days before expiry employees are told a document or certification is expiring. */
   EXPIRY_ALERT_LEAD_DAYS: z.coerce.number().int().min(0).max(365).default(30),
+  /**
+   * Email is off unless set to smtp. While off, nothing is queued and administrators get one-time
+   * links to pass on themselves, as before.
+   */
+  EMAIL_DELIVERY: z.enum(['off', 'smtp']).default('off'),
+  SMTP_HOST: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  /** true: TLS from the first byte (usually port 465). false: STARTTLS, which is required unless SMTP_REQUIRE_TLS=false. */
+  SMTP_SECURE: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  SMTP_REQUIRE_TLS: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  SMTP_USER: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  SMTP_PASSWORD: z.string().optional().transform((v) => (v ? v : undefined)),
+  /** Sender, e.g. "PeopleOS <no-reply@example.com>". */
+  EMAIL_FROM: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  /**
+   * Optional comma-separated list of recipient domains. When set, mail to any other domain is not
+   * sent (logged as skipped) — useful for staging. Addresses in reserved test domains (.local,
+   * .test, .example, .invalid, example.com/org/net) are never sent.
+   */
+  EMAIL_ALLOWED_DOMAINS: z.string().optional().transform((v) =>
+    v && v.trim() ? v.split(',').map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean) : undefined),
   ALLOW_DEMO_SEED: z
     .enum(['true', 'false'])
     .default('false')
@@ -52,5 +73,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const issues = parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
     throw new Error(`Invalid environment configuration: ${issues}`);
   }
-  return parsed.data;
+  const c = parsed.data;
+  if (c.EMAIL_DELIVERY === 'smtp') {
+    const missing = (['SMTP_HOST', 'EMAIL_FROM'] as const).filter((k) => !c[k]);
+    if (c.SMTP_USER && !c.SMTP_PASSWORD) missing.push('SMTP_PASSWORD' as never);
+    if (missing.length) throw new Error(`Invalid environment configuration: EMAIL_DELIVERY=smtp needs ${missing.join(', ')}`);
+  }
+  return c;
 }

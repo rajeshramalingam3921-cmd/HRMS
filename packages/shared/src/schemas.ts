@@ -173,6 +173,7 @@ export const mfaVerifySchema = z.object({
 });
 export const mfaCodeSchema = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
 export const mfaDisableSchema = z.object({ password: z.string().min(1).max(256), code: z.string().trim().min(6).max(20) });
+export const forgotPasswordSchema = z.object({ email: z.email().max(254) });
 export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), newPassword: strongPassword });
 
 export const userCreateSchema = z.object({

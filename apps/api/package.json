@@ -35,14 +35,18 @@
     "fastify-plugin": "^6.0.1",
     "fflate": "^0.8.4",
     "kysely": "^0.29.9",
+    "nodemailer": "^10.6.6",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
+    "@types/smtp-server": "^3.5.13",
+    "smtp-server": "^3.21.11",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "typescript": "~6.0.0",

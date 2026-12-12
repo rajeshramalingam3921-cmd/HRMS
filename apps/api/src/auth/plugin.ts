@@ -23,6 +23,8 @@ export interface AuthContext {
   departmentId: string | null;
 }
 
+import type { EmailService } from '../lib/email.js';
+
 declare module 'fastify' {
   interface FastifyRequest {
     auth: AuthContext | null;
@@ -32,6 +34,7 @@ declare module 'fastify' {
     config: AppConfig;
     encryptor: Encryptor;
     assistant: AssistantClient | null;
+    email: EmailService | null;
   }
 }
 

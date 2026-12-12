@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import type { MeResponse, MfaChallengeResponse } from '@peopleos/shared';
+import { useQuery } from '@tanstack/react-query';
+import type { AuthOptions, MeResponse, MfaChallengeResponse } from '@peopleos/shared';
 import { api, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { Button } from '../components/ui/Button';
@@ -19,6 +20,8 @@ export function LoginPage() {
   const [challenge, setChallenge] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const options = useQuery({ queryKey: ['auth-options'], queryFn: () => api<AuthOptions>('/api/auth/options'), staleTime: 5 * 60_000 });
+  const [forgot, setForgot] = useState(false);
 
   if (me) return <Navigate to={from} replace />;
 
@@ -49,6 +52,7 @@ export function LoginPage() {
     }
   };
 
+  const resetByEmail = options.data?.passwordResetByEmail === true;
   return (
     <div className="grid min-h-full lg:grid-cols-[1fr_minmax(480px,560px)]">
       <div className="hero-surface relative hidden flex-col justify-between overflow-hidden p-12 text-silver lg:flex">
@@ -83,6 +87,7 @@ export function LoginPage() {
           <div className="mb-8 lg:hidden">
             <div className="flex items-center gap-2.5"><div className="brand-tile flex size-9 items-center justify-center rounded-[10px] font-bold text-white" aria-hidden>N</div><p className="text-sm font-semibold tracking-[0.12em] text-ink">NUVYENTRA PeopleOS</p></div>
           </div>
+          {forgot ? <ForgotPassword initialEmail={email} onBack={() => setForgot(false)} /> : <>
           <h2 className="text-[26px] font-semibold tracking-[-0.015em]">{challenge ? 'Two-factor verification' : 'Sign in'}</h2>
           <p className="mt-1 text-sm text-muted">{challenge ? 'Enter the 6-digit code from your authenticator app, or a recovery code.' : 'Use your work email and password.'}</p>
           <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
@@ -104,11 +109,53 @@ export function LoginPage() {
             <Button type="submit" variant="primary" className="h-10 w-full" loading={loading} disabled={challenge ? code.length < 6 : !email || !password}>{challenge ? 'Verify' : 'Sign in'}</Button>
             {challenge && <Button className="w-full" variant="ghost" onClick={() => { setChallenge(null); setCode(''); setError(null); }}>Use a different account</Button>}
           </form>
-          <p className="mt-6 text-xs leading-relaxed text-muted">
-            Forgot your password? Ask your company administrator for a reset link. PeopleOS does not send email yet.
-          </p>
+          {!challenge && (resetByEmail
+            ? <Button variant="ghost" className="mt-4 w-full" onClick={() => { setError(null); setForgot(true); }}>Forgot password?</Button>
+            : <p className="mt-6 text-xs leading-relaxed text-muted">Forgot your password? Ask your company administrator for a reset link.</p>)}
+          </>}
         </div>
       </div>
     </div>
+  );
+}
+
+function ForgotPassword({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+  const [email, setEmail] = useState(initialEmail);
+  const [sent, setSent] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const r = await api<{ message: string }>('/api/auth/forgot-password', { method: 'POST', body: { email } });
+      setSent(r.message);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not send the request. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <>
+      <h2 className="text-[26px] font-semibold tracking-[-0.015em]">Reset your password</h2>
+      <p className="mt-1 text-sm text-muted">We will email a one-time link to your work address. It expires after 2 hours.</p>
+      {sent ? (
+        <div className="mt-7 space-y-4">
+          <Alert tone="success">{sent} Check your inbox, and your spam folder.</Alert>
+          <Button variant="primary" className="h-10 w-full" onClick={onBack}>Back to sign in</Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="mt-7 space-y-4" noValidate>
+          {error && <Alert>{error}</Alert>}
+          <Field label="Work email" required>
+            {(p) => <Input {...p} type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />}
+          </Field>
+          <Button type="submit" variant="primary" className="h-10 w-full" loading={loading} disabled={!email.includes('@')}>Email me a reset link</Button>
+          <Button className="w-full" variant="ghost" onClick={onBack}>Back to sign in</Button>
+        </form>
+      )}
+    </>
   );
 }

@@ -214,10 +214,30 @@ export interface CompanyUser {
   employee: { id: string; fullName: string; employeeCode: string } | null;
 }
 
-export interface OneTimeLink {
-  url: string;
-  expiresAt: string;
+/**
+ * An invitation or password-reset link. With email delivery on, the link is emailed and never shown
+ * to the administrator (EMAIL). Otherwise, or when the address may not be emailed (for example a
+ * demo domain), it is shown once to pass on (LINK), with the reason it was not emailed.
+ */
+export type OneTimeLink =
+  | { delivery: 'LINK'; url: string; expiresAt: string; notEmailedReason: string | null }
+  | { delivery: 'EMAIL'; email: string; expiresAt: string };
+
+export type EmailStatus = 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
+export interface EmailLogEntry {
+  id: string;
+  kind: 'INVITE' | 'PASSWORD_RESET';
+  toAddress: string;
+  status: EmailStatus;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
 }
+export interface EmailOverview { enabled: boolean; items: EmailLogEntry[] }
+
+/** Public sign-in options, so the sign-in page can offer self-service reset only when it works. */
+export interface AuthOptions { passwordResetByEmail: boolean }
 
 export interface NotificationItem {
   id: string;

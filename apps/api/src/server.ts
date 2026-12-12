@@ -21,6 +21,11 @@ process.on('SIGINT', () => void shutdown('SIGINT'));
 
 await app.listen({ port: config.PORT, host: config.HOST });
 
+if (app.email) {
+  app.email.start();
+  app.log.info(`email delivery on: SMTP ${config.SMTP_HOST}:${config.SMTP_PORT}${config.EMAIL_ALLOWED_DOMAINS ? `, only to ${config.EMAIL_ALLOWED_DOMAINS.join(', ')}` : ''}`);
+}
+
 if (config.SCHEDULED_JOBS) {
   stopScheduler = startScheduler(db, { runAt: config.SCHEDULED_JOBS_TIME, expiryLeadDays: config.EXPIRY_ALERT_LEAD_DAYS }, {
     info: (m) => app.log.info(m), error: (m) => app.log.error(m),

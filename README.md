@@ -22,8 +22,8 @@ exits, performance, learning, helpdesk, policies, reports and an optional policy
 | Dashboard | Headcount, new hires, upcoming exits, probation ending, department/location/type breakdowns, 12-month joiners vs exits. All figures computed from the database within the caller's scope. Modules without data are shown as "not enabled" rather than with invented numbers |
 | Audit | Append-only audit log (database trigger blocks UPDATE/DELETE); records field names only, never personal values |
 | MFA & sessions | TOTP two-factor (RFC 6238, encrypted seeds, replay protection, single-use recovery codes); list and revoke active sessions |
-| Users & roles | Admin UI to add users, assign roles, link employees, suspend access; one-time invite and password-reset links (no email sending yet) |
-| Notifications | In-app notifications for approvals and decisions (no email or SMS is sent) |
+| Users & roles | Admin UI to add users, assign roles, link employees, suspend access; one-time invite and password-reset links, emailed when email delivery is on (otherwise shown once to pass on), with a delivery log; self-service "Forgot password?" when email is on |
+| Notifications | In-app notifications for approvals and decisions (notifications are not emailed; only account emails are) |
 | Leave | Configurable leave types (paid/unpaid, annual or monthly accrual, carry-forward caps, half days, negative balance); append-only balance ledger; idempotent allocation runs with proration and year-end carry-forward/lapse; holidays and work week; apply with live day-count preview; overlap prevention in the database; approvals within scope (never your own); cancellation credits back; team calendar; multi-level approval chains per leave type (reporting manager, manager's manager, HR — later steps can apply only from a number of days), resolved when the request is made, one person per step, balance deducted only on final approval, every step decision kept in an append-only log |
 | Attendance | Shifts with grace and half/full-day thresholds; web check-in/out (time + IP only — no location or biometric verification); daily status built from records, leave, holidays and weekly offs; corrections with approval (previous times kept in the audit log); team summaries |
 | Compensation | Salary components; effective-dated, append-only compensation revisions; encrypted bank details (last four digits shown); pay visible only to compensation roles and the employee; nobody edits their own pay |
@@ -111,6 +111,12 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 | `APP_BASE_URL` | `http://localhost:5173` | Public URL of the web app, used in invite and reset links |
 | `ANTHROPIC_API_KEY` | — (optional) | Enables the policy assistant. Leave unset to keep it off. Store it in a secret manager |
 | `AI_ASSISTANT_MODEL` | `claude-opus-5-5` | Model used by the policy assistant |
+| `EMAIL_DELIVERY` | `off` | `smtp` emails invitation and password-reset links instead of showing them to the administrator, and turns on "Forgot password?". Needs `SMTP_HOST` and `EMAIL_FROM` |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | SMTP relay |
+| `SMTP_SECURE` / `SMTP_REQUIRE_TLS` | `false` / `true` | Implicit TLS (port 465), or STARTTLS which is required by default |
+| `SMTP_USER` / `SMTP_PASSWORD` | — | SMTP credentials (password required when a user is set). Store in a secret manager |
+| `EMAIL_FROM` | — | Sender address |
+| `EMAIL_ALLOWED_DOMAINS` | — | Optional comma-separated recipient domains; others are not emailed (the link is shown instead). Reserved test and demo domains are never emailed |
 
 ## Deployment notes
 
@@ -120,6 +126,7 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 - The web app runs under a strict Content Security Policy: only its own scripts, styles and fonts, `data:` images and same-origin API calls; no inline script and no `eval`. The policy lives in `apps/web/security-headers.ts` and is also served by `vite preview`; if you change one copy, change the nginx snippet too.
 - Run `npm run db:migrate` (or `node apps/api/dist/db/migrate.js up`) as a release step **after a verified backup**.
 - Health check: `GET /api/health` returns 503 when the database is unreachable.
+- Email: off by default. To turn it on, set `EMAIL_DELIVERY=smtp` with your relay's settings and send a test invitation to yourself first; on staging, set `EMAIL_ALLOWED_DOMAINS` so only your own domain can receive mail. Messages wait in the `email_outbox` table (body encrypted with `DATA_ENCRYPTION_KEY`, cleared once sent or abandoned) and are sent by each API instance every 15 seconds, at most 5 attempts over about 50 minutes. Administrators see status under Users & roles → Account emails. Only invitations and password resets are emailed.
 - Virus scanning: run clamd (for example the official `clamav/clamav` container, with signature updates via freshclam) reachable only from the API, and set `CLAMAV_HOST`/`CLAMAV_PORT`. Without it, uploads are stored and labelled "Not virus-scanned".
 - Daily jobs (learning automation, expiry alerts): either set `SCHEDULED_JOBS=true` (runs inside the API after `SCHEDULED_JOBS_TIME`, company local time; safe with several instances) or schedule `npm run job:daily` (or `node apps/api/dist/jobs/daily.js`) with cron, e.g. `15 6 * * *`. Both exit or log non-zero/errors for failed companies; a failed job is retried up to three times the same day. Expiry alerts are in-app only: the employee gets one per document or certification as it enters the `EXPIRY_ALERT_LEAD_DAYS` window and again when it expires; HR Admins and HR Executives get a count-only summary.
 

@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
-  changePasswordSchema, loginSchema, mfaCodeSchema, mfaDisableSchema, mfaVerifySchema, resetPasswordSchema,
-  switchCompanySchema, type CompanyMembership, type MeResponse, type MfaChallengeResponse, type MfaSetupResponse,
+  changePasswordSchema, forgotPasswordSchema, loginSchema, mfaCodeSchema, mfaDisableSchema, mfaVerifySchema, resetPasswordSchema,
+  switchCompanySchema, type AuthOptions, type CompanyMembership, type MeResponse, type MfaChallengeResponse, type MfaSetupResponse,
   type Permission, type SessionInfo,
 } from '@peopleos/shared';
 import type { DB } from '../db/index.js';
@@ -10,6 +10,8 @@ import { getDummyHash, hashPassword, verifyPassword } from '../auth/password.js'
 import { loadAuthContext, requireAuth, type AuthContext } from '../auth/plugin.js';
 import { createSession, hashToken, newToken, SESSION_COOKIE } from '../auth/session.js';
 import { generateRecoveryCodes, generateSecret, otpauthUri, verifyTotp } from '../auth/totp.js';
+import { deliverAccountLink } from '../lib/accountLinks.js';
+import { recipientBlockReason } from '../lib/email.js';
 import { writeAudit } from '../lib/audit.js';
 import { sha256 } from '../lib/crypto.js';
 import { AppError, badRequest, forbidden, notFound } from '../lib/errors.js';
@@ -201,7 +203,39 @@ export async function authRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
-  // ---------- Password reset / invitation (token issued by an administrator) ----------
+  // ---------- Self-service password reset (only with email delivery on) ----------
+  app.get('/api/auth/options', async (): Promise<AuthOptions> => ({ passwordResetByEmail: !!app.email }));
+
+  /**
+   * Always answers the same way, whether or not the address has an account, so it cannot be used
+   * to find out who works where. A reset is emailed only to an active account with access to at
+   * least one active company, and at most one every 5 minutes per account.
+   */
+  app.post('/api/auth/forgot-password', { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } }, async (req) => {
+    const body = parse(forgotPasswordSchema, req.body);
+    const email = app.email;
+    if (!email) throw new AppError(404, 'NOT_AVAILABLE', 'Password reset by email is not turned on. Ask your administrator for a reset link.');
+    const answer = { ok: true, message: 'If that address belongs to an active account, a reset link is on its way.' };
+    const user = await db.selectFrom('users').select(['id', 'email', 'full_name', 'is_super_admin', 'status'])
+      .where('email', '=', body.email.toLowerCase()).executeTakeFirst();
+    if (!user || user.status !== 'ACTIVE') return answer;
+    const memberships = await listMemberships(db, user.id, user.is_super_admin);
+    if (memberships.length === 0) return answer;
+    // An address that may not be emailed gets no link at all (it would only invalidate an existing one).
+    if (recipientBlockReason(user.email, config.EMAIL_ALLOWED_DOMAINS)) return answer;
+    const recent = await db.selectFrom('email_outbox').select('id').where('user_id', '=', user.id).where('kind', '=', 'PASSWORD_RESET')
+      .where('created_at', '>', new Date(Date.now() - 5 * 60_000)).executeTakeFirst();
+    if (recent) return answer;
+    const link = await deliverAccountLink(db, email, config.APP_BASE_URL, {
+      userId: user.id, toAddress: user.email, fullName: user.full_name, purpose: 'RESET', companyId: null, companyName: memberships[0]!.companyName,
+      createdBy: null, createdByName: null,
+    });
+    await writeAudit(db, req, { action: 'auth.password_reset_requested', entityType: 'user', entityId: user.id, actorUserId: user.id,
+      metadata: { delivery: link.delivery } });
+    return answer;
+  });
+
+  // ---------- Password reset / invitation (token issued by an administrator or by email) ----------
   app.post('/api/auth/reset-password', { config: { rateLimit: { max: 10, timeWindow: '1 minute' } } }, async (req) => {
     const body = parse(resetPasswordSchema, req.body);
     const row = await db.selectFrom('password_reset_tokens').selectAll().where('token_hash', '=', hashToken(body.token)).executeTakeFirst();
