@@ -81,6 +81,10 @@ describe('report builder', () => {
     expect(audits.length).toBe(3);
     expect(JSON.stringify(audits)).not.toContain('HYPERLINK');
     expect((await raw(emp, 'GET', exportUrl(def, 'csv'))).statusCode).toBe(403);
+    // Names in Indian scripts are printed with an embedded Noto font, not replaced.
+    await ctx.db.updateTable('employees').set({ first_name: 'செல்வி' }).where('id', '=', t.employees.sales).execute();
+    const tamil = await raw(hr, 'GET', exportUrl({ source: 'employees', columns: ['employee_name'] }, 'pdf'));
+    expect(tamil.rawPayload.includes(Buffer.from('NotoSansTamil'))).toBe(true);
     const tooWide = { source: 'employees', columns: ['employee_code', 'employee_name', 'work_email', 'department', 'branch', 'designation', 'manager', 'employment_type', 'status', 'date_of_joining', 'probation_end_date', 'exit_date', 'tenure_years', 'gender', 'city'] };
     expect((await raw(hr, 'GET', exportUrl(tooWide, 'pdf'))).statusCode).toBe(400);
   });

@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import type { ReportColumnInfo } from '@peopleos/shared';
 import { csvRow } from './payroll.js';
+import { drawFitted, registerFonts } from './pdfFonts.js';
 
 /** A finished table to write out. Values come from runReport: money as decimal rupee strings, dates as YYYY-MM-DD. */
 export interface ExportTable {
@@ -64,36 +65,27 @@ const groupINR = (v: string) => {
   const head = int.length > 3 ? int.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + int.slice(-3) : int;
   return `${v.startsWith('-') ? '-' : ''}${head}${frac !== undefined ? '.' + frac : ''}`;
 };
-/** Built-in PDF fonts cover Latin-1 only; other characters are replaced rather than printed as garbage. */
-const latin1 = (s: string) => s.replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 export const MAX_PDF_COLUMNS = 14;
 export const MAX_PDF_ROWS = 2_000;
 
 export function toPdf(t: ExportTable): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36, bufferPages: true, info: { Title: latin1(t.title), Creator: 'NUVYENTRA PeopleOS' } });
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 36, bufferPages: true, info: { Title: t.title, Creator: 'NUVYENTRA PeopleOS' } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
+    registerFonts(doc);
 
     const left = 36, width = doc.page.width - 72, bottom = doc.page.height - 48, rowH = 15;
     const weight = (c: ReportColumnInfo) => (c.type === 'text' ? 1.5 : c.type === 'boolean' ? 0.6 : c.type === 'number' ? 0.7 : 0.95);
     const total = t.columns.reduce((a, c) => a + weight(c), 0);
     const widths = t.columns.map((c) => (weight(c) / total) * width);
-    const fit = (s: string, w: number) => {
-      let out = latin1(s);
-      if (doc.widthOfString(out) <= w) return out;
-      while (out.length > 1 && doc.widthOfString(out + '…') > w) out = out.slice(0, -1);
-      return out + '…';
-    };
     const drawRow = (cells: string[], y: number, header: boolean) => {
-      doc.font(header ? 'Helvetica-Bold' : 'Helvetica').fontSize(7.5).fillColor('#172033');
       let x = left;
       cells.forEach((cell, i) => {
         const c = t.columns[i]!;
-        const right = c.type === 'money' || c.type === 'number';
-        doc.text(fit(cell, widths[i]! - 6), x + 3, y + 4, { width: widths[i]! - 6, align: right ? 'right' : 'left', lineBreak: false });
+        drawFitted(doc, cell, x + 3, y + 3.5, widths[i]! - 6, { size: 7.5, bold: header, color: '#172033', align: c.type === 'money' || c.type === 'number' ? 'right' : 'left' });
         x += widths[i]!;
       });
     };
@@ -103,23 +95,22 @@ export function toPdf(t: ExportTable): Promise<Buffer> {
       return y + rowH;
     };
 
-    doc.font('Helvetica-Bold').fontSize(14).fillColor('#111F38').text(latin1(t.title), left, 36);
-    doc.font('Helvetica').fontSize(8).fillColor('#5b6578')
-      .text(latin1(`Generated ${stamp(t)} · ${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.notes.length ? ' · ' + t.notes.join(' · ') : ''}`), left, doc.y + 2, { width });
-    let y = header(doc.y + 8);
+    drawFitted(doc, t.title, left, 36, width, { size: 14, bold: true, color: '#111F38' });
+    drawFitted(doc, `Generated ${stamp(t)} · ${t.rows.length} row${t.rows.length === 1 ? '' : 's'}${t.notes.length ? ' · ' + t.notes.join(' · ') : ''}`, left, 58, width, { size: 8, color: '#5b6578' });
+    let y = header(76);
     t.rows.forEach((r, idx) => {
       if (y + rowH > bottom) { doc.addPage(); y = header(36); }
       if (idx % 2 === 1) doc.rect(left, y, width, rowH).fill('#F2F5F9');
       drawRow(t.columns.map((c, i) => (c.type === 'money' && r[i] !== null ? groupINR(String(r[i])) : cellText(c, r[i]!))), y, false);
       y += rowH;
     });
-    if (!t.rows.length) doc.font('Helvetica').fontSize(9).fillColor('#5b6578').text('No rows match these filters.', left, y + 6);
+    if (!t.rows.length) doc.font('latin').fontSize(9).fillColor('#5b6578').text('No rows match these filters.', left, y + 6);
 
     const range = doc.bufferedPageRange();
     for (let i = range.start; i < range.start + range.count; i++) {
       doc.switchToPage(i);
       doc.page.margins.bottom = 0; // the footer sits in the margin; without this pdfkit would start a new page
-      doc.font('Helvetica').fontSize(7).fillColor('#5b6578')
+      doc.font('latin').fontSize(7).fillColor('#5b6578')
         .text(`Confidential · NUVYENTRA PeopleOS · Page ${i + 1} of ${range.count}`, left, doc.page.height - 30, { width, align: 'center', lineBreak: false });
     }
     doc.end();
