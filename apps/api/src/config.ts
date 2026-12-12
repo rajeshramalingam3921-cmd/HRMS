@@ -24,6 +24,15 @@ const envSchema = z.object({
   /** Directory for uploaded files (encrypted at rest). Keep it outside any web root and back it up with the database. */
   FILE_STORAGE_DIR: z.string().min(1).default('./var/uploads'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
+  /** Opt-in built-in daily jobs (learning automation, document and certification expiry alerts). Off by default. */
+  SCHEDULED_JOBS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Local time (HH:MM, 24-hour) in each company's time zone after which the daily jobs run. */
+  SCHEDULED_JOBS_TIME: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM (24-hour)').default('06:15'),
+  /** How many days before expiry employees are told a document or certification is expiring. */
+  EXPIRY_ALERT_LEAD_DAYS: z.coerce.number().int().min(0).max(365).default(30),
   ALLOW_DEMO_SEED: z
     .enum(['true', 'false'])
     .default('false')

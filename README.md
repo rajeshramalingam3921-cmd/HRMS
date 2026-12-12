@@ -84,6 +84,7 @@ Demo users (only after seeding): `superadmin@`, `admin@`, `hr.admin@`, `hr.exec@
 | `npm test` | API integration tests (needs `peopleos_test`; override with `TEST_DATABASE_URL`). The test setup **drops and recreates the schema**, and refuses to run unless the database name ends in `_test` |
 | `npm run build` | Production builds (API bundle via tsup, web via Vite) |
 | `npm run db:migrate` / `npm run db:rollback` | Apply all pending migrations / roll back the latest one (production rollback requires `CONFIRM_ROLLBACK=yes`) |
+| `npm run job:daily` | Today's daily jobs for every active company that has not had them yet: learning automation and document/certification expiry alerts. Shares the once-a-day claim with the built-in scheduler; prints ids and counts only |
 | `npm run job:learning-automation` | Daily learning job for every active company: recertification re-assignments and assignment rules. Safe to run more than once; prints counts only |
 
 ## Environment variables (API)
@@ -116,7 +117,7 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 - Terminate TLS at the proxy; set `TRUST_PROXY=true` there.
 - Run `npm run db:migrate` (or `node apps/api/dist/db/migrate.js up`) as a release step **after a verified backup**.
 - Health check: `GET /api/health` returns 503 when the database is unreachable.
-- Schedule the learning job once a day, e.g. cron `15 6 * * * cd /srv/peopleos && npm run job:learning-automation` (or `node apps/api/dist/jobs/learning-automation.js`). It exits non-zero if any company failed.
+- Daily jobs (learning automation, expiry alerts): either set `SCHEDULED_JOBS=true` (runs inside the API after `SCHEDULED_JOBS_TIME`, company local time; safe with several instances) or schedule `npm run job:daily` (or `node apps/api/dist/jobs/daily.js`) with cron, e.g. `15 6 * * *`. Both exit or log non-zero/errors for failed companies; a failed job is retried up to three times the same day. Expiry alerts are in-app only: the employee gets one per document or certification as it enters the `EXPIRY_ALERT_LEAD_DAYS` window and again when it expires; HR Admins and HR Executives get a count-only summary.
 
 ## Repository layout
 

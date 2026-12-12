@@ -1044,4 +1044,6 @@ export interface LearningAutomationOverview {
   rules: CourseAssignmentRule[];
   recertifyingCourses: { id: string; title: string; validityMonths: number; recertLeadDays: number; dueSoon: number }[];
   runs: { id: string; runDate: string; trigger: 'SCHEDULED' | 'MANUAL'; runBy: string | null; recertifications: number; ruleAssignments: number; createdAt: string }[];
+  /** Whether the built-in daily scheduler is on in this deployment, and its local run time. Cron may run the jobs instead. */
+  schedule: { builtIn: boolean; time: string | null };
 }

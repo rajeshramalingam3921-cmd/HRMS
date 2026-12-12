@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "job:learning-automation": "npm run job:learning-automation -w @peopleos/api"
+    "job:learning-automation": "npm run job:learning-automation -w @peopleos/api",
+    "job:daily": "npm run job:daily -w @peopleos/api"
   },
   "engines": {
     "node": ">=20"

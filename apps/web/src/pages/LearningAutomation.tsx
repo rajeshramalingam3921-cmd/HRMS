@@ -110,8 +110,13 @@ export function LearningAutomation() {
           <div className="flex items-start gap-3">
             <Bot className="mt-0.5 size-5 shrink-0 text-muted" aria-hidden />
             <div>
-              <p className="font-medium">Runs every day</p>
-              <p className="text-sm text-muted">The scheduled job assigns recertifications and rule-based courses. You can also run it now; running it twice does not assign anything twice.</p>
+              <p className="font-medium">{data.schedule.builtIn ? `Runs every day after ${data.schedule.time}` : 'Built-in daily run is off'}</p>
+              <p className="text-sm text-muted">
+                {data.schedule.builtIn
+                  ? 'The daily job assigns recertifications and rule-based courses, in the company’s time zone.'
+                  : 'Recertifications and rule-based courses are assigned when the daily job runs. Your administrator can turn on the built-in schedule or run the job from cron.'}
+                {' '}You can also run it now; running it twice does not assign anything twice.
+              </p>
             </div>
           </div>
           <Button variant="primary" icon={<Play className="size-4" />} loading={run.isPending} onClick={() => run.mutate()}>Run now</Button>

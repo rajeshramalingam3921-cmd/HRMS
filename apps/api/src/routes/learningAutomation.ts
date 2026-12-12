@@ -51,6 +51,7 @@ export async function learningAutomationRoutes(app: FastifyInstance) {
       recertifyingCourses: courses.map((c) => ({ id: c.id, title: c.title, validityMonths: c.validity_months!, recertLeadDays: c.recert_lead_days, dueSoon: c.due })),
       runs: runs.map((r) => ({ id: r.id, runDate: r.run_date, trigger: r.trigger, runBy: r.full_name, recertifications: r.recertifications,
         ruleAssignments: r.rule_assignments, createdAt: new Date(r.created_at).toISOString() })),
+      schedule: { builtIn: app.config.SCHEDULED_JOBS, time: app.config.SCHEDULED_JOBS ? app.config.SCHEDULED_JOBS_TIME : null },
     };
   });
 

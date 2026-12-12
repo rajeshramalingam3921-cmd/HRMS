@@ -619,6 +619,7 @@ export interface CertificationsTable {
   issued_on: DateCol; expires_on: NullDate; status: Generated<'PENDING' | 'VERIFIED' | 'REJECTED'>; review_note: string | null;
   verified_by: string | null; verified_at: Date | null; created_by: string | null; created_at: TS; updated_at: TS;
   file_id: Generated<string | null>;
+  expiry_alert_stage: Generated<'SOON' | 'EXPIRED' | null>; expiry_alert_on: Generated<NullDate>;
 }
 export interface SkillsTable {
   id: Generated<string>; company_id: string; name: string; category: string | null; is_active: Generated<boolean>; created_at: TS;
@@ -664,6 +665,11 @@ export interface EmployeeDocumentsTable {
   id: Generated<string>; company_id: string; employee_id: string; file_id: string; category: string; title: string; expires_on: NullDate;
   status: Generated<'ACTIVE' | 'ARCHIVED'>; uploaded_by: string | null; archived_by: string | null; archived_at: Date | null;
   archive_reason: string | null; created_at: TS;
+  expiry_alert_stage: Generated<'SOON' | 'EXPIRED' | null>; expiry_alert_on: Generated<NullDate>;
+}
+export interface ScheduledJobRunsTable {
+  company_id: string; job: 'LEARNING_AUTOMATION' | 'EXPIRY_ALERTS'; run_date: DateCol; status: 'RUNNING' | 'SUCCEEDED' | 'FAILED';
+  attempts: Generated<number>; summary: ColumnType<Record<string, number> | null, string | null | undefined, string | null>; error: string | null; started_at: TS; finished_at: Date | null;
 }
 
 export interface Database {
@@ -689,6 +695,7 @@ export interface Database {
   report_definitions: ReportDefinitionsTable;
   course_assignment_rules: CourseAssignmentRulesTable;
   learning_automation_runs: LearningAutomationRunsTable;
+  scheduled_job_runs: ScheduledJobRunsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;
