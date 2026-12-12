@@ -34,8 +34,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const setMe = useCallback((next: MeResponse | null) => {
     setCsrfToken(next?.csrfToken ?? null);
-    if (!next) qc.clear();
+    // Update 'me' in place: qc.clear() would detach the mounted observer, which then keeps
+    // serving the signed-out user's data. Other cached data is dropped on sign-out.
     qc.setQueryData(['me'], next);
+    if (!next) qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
   }, [qc]);
 
   useEffect(() => setUnauthorizedHandler(() => setMe(null)), [setMe]);

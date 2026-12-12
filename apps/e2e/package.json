@@ -1,0 +1,16 @@
+{
+  "name": "@peopleos/e2e",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Browser end-to-end tests against a running PeopleOS with the demo data set",
+  "scripts": {
+    "e2e": "playwright test --trace off",
+    "typecheck": "tsc --noEmit",
+    "e2e:report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12"
+  }
+}

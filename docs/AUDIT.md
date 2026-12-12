@@ -49,9 +49,8 @@ _Prepared 10 Dec 2026._
 | Input limits | 256 KB body limit; Zod length/format limits on every field |
 
 **Open security items (not yet done):** email delivery (invite and reset links are shown once to the administrator
-instead) and a committed browser E2E suite (browser walkthroughs were run for each feature but are not in the
-repository). Done since the first audit: TOTP MFA with recovery codes, session listing and revocation, encryption at
-rest for MFA secrets, bank account numbers and uploaded files, and `npm audit --omit=dev --audit-level=high` in CI.
+instead). Done since the first audit: TOTP MFA with recovery codes, session listing and revocation, encryption at
+rest for MFA secrets, bank account numbers and uploaded files, `npm audit --omit=dev --audit-level=high` in CI, and a committed browser E2E suite (`apps/e2e`, run in CI).
 Excel export no longer depends on exceljs (whose zip dependencies had open advisories): a small writer in
 `lib/xlsx.ts` produces the workbook with `fflate` and never writes formulas.
 
@@ -67,8 +66,17 @@ Excel export no longer depends on exceljs (whose zip dependencies had open advis
 A browser walkthrough (Playwright) was run against the production build. It covered sign-in errors, the dashboard,
 filters, search, employee create with validation, edit, timeline, the org dialog, global search, audit log, dark
 mode, the collapsed sidebar, planned modules, sign-out, the employee/payroll/super-admin role views, and a mobile
-viewport. No console errors other than the expected 401/400 responses. This walkthrough is not yet committed as an
-automated E2E suite.
+viewport. No console errors other than the expected 401/400 responses.
+
+**Committed browser E2E suite.** `apps/e2e` (Playwright) runs in CI after the other checks, against the production
+build, a fresh database seeded with the labelled demo data, and secrets generated for that run. It fails a test on any
+Content Security Policy violation or uncaught page error. 14 tests: sign-in redirect, generic wrong-password error,
+sign-out, CSP headers; employee navigation without admin pages plus the "Access restricted" page and 403 responses
+from the payroll and audit APIs (hiding a link is not the control); HR admin and auditor navigation; every main page
+for a Company Admin; leave apply and cancel; helpdesk ticket and HR reply; Excel report download; personal-data
+download; no sideways scrolling at 390 px; dark mode kept after reload. Writing it found a sign-out bug: clearing the
+query cache detached the signed-in user's query, so the app went back to the profile page with failing requests
+instead of the sign-in screen. Fixed in `apps/web/src/lib/auth.tsx`.
 
 ## 5. Phased roadmap
 

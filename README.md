@@ -84,6 +84,7 @@ Demo users (only after seeding): `superadmin@`, `admin@`, `hr.admin@`, `hr.exec@
 | `npm run typecheck` | TypeScript in every workspace |
 | `npm test` | API integration tests (needs `peopleos_test`; override with `TEST_DATABASE_URL`). The test setup **drops and recreates the schema**, and refuses to run unless the database name ends in `_test` |
 | `npm run build` | Production builds (API bundle via tsup, web via Vite) |
+| `npm run e2e` | Browser tests (Playwright, `apps/e2e`) against the production build: sign-in and sign-out, role-based navigation with the API refusing what a role may not see, every main page under the Content Security Policy, leave apply/cancel, a helpdesk ticket and HR reply, an Excel report download, a personal-data download, phone-width layout and dark mode. Needs a migrated database seeded with the demo data (`ALLOW_DEMO_SEED=true`, `DEMO_PASSWORD` set) and `E2E_PASSWORD` equal to `DEMO_PASSWORD`; run `npm run build` first. Starts the API and `vite preview` unless they are already running, or targets `E2E_BASE_URL`. The tests create leave requests, tickets and reports: never point them at production. CI runs them on a throwaway database with per-run generated secrets |
 | `npm run db:migrate` / `npm run db:rollback` | Apply all pending migrations / roll back the latest one (production rollback requires `CONFIRM_ROLLBACK=yes`) |
 | `npm run job:daily` | Today's daily jobs for every active company that has not had them yet: learning automation and document/certification expiry alerts. Shares the once-a-day claim with the built-in scheduler; prints ids and counts only |
 | `npm run job:learning-automation` | Daily learning job for every active company: recertification re-assignments and assignment rules. Safe to run more than once; prints counts only |
@@ -127,6 +128,7 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 ```
 apps/api      Fastify API: auth, RBAC, routes, migrations, tests
 apps/web      React SPA: design system, layout, pages
+apps/e2e      Playwright browser tests against the production build
 packages/shared  Zod schemas, roles/permissions, API contract types
 docs/         Audit report, roadmap, design system
 ```
