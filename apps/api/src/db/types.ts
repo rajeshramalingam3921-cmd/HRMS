@@ -596,6 +596,20 @@ export interface TaxDeclarationsTable {
   reviewed_by: string | null; reviewed_at: Date | null; review_note: string | null; created_at: TS; updated_at: TS;
 }
 
+// ---------------- Full-and-final settlement ----------------
+export type SettlementStatus = 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'PAID' | 'CANCELLED';
+export interface FinalSettlementsTable {
+  id: Generated<string>; company_id: string; employee_id: string; last_working_day: DateCol; status: Generated<SettlementStatus>;
+  inputs: Json<Record<string, unknown>>; earnings_paise: Generated<number>; deductions_paise: Generated<number>; net_paise: Generated<number>;
+  warnings: Json<string[]>; notes: string | null; created_by: string | null; submitted_by: string | null; submitted_at: Date | null;
+  approved_by: string | null; approved_at: Date | null; return_note: string | null; paid_by: string | null; paid_at: Date | null;
+  payment_reference: string | null; cancelled_by: string | null; cancel_reason: string | null; created_at: TS; updated_at: TS;
+}
+export interface FinalSettlementLinesTable {
+  id: Generated<string>; company_id: string; settlement_id: string; seq: number; kind: 'EARNING' | 'DEDUCTION'; code: string; label: string;
+  amount_paise: Paise; source: 'COMPUTED' | 'MANUAL'; basis: Json<Record<string, unknown>>; created_by: string | null; created_at: TS;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -652,6 +666,8 @@ export interface Database {
   employee_skills: EmployeeSkillsTable;
   income_tax_rule_sets: IncomeTaxRuleSetsTable;
   tax_declarations: TaxDeclarationsTable;
+  final_settlements: FinalSettlementsTable;
+  final_settlement_lines: FinalSettlementLinesTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

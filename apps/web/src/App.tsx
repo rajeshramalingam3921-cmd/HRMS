@@ -16,6 +16,7 @@ import { LeavePage } from './pages/Leave';
 import { AttendancePage } from './pages/Attendance';
 import { PayrollPage } from './pages/Payroll';
 import { PayrollRunPage } from './pages/PayrollRun';
+import { SettlementPage } from './pages/Settlements';
 import { PayslipPage, PayslipsPage } from './pages/Payslips';
 import { LoginPage } from './pages/Login';
 import { ResetPasswordPage } from './pages/ResetPassword';
@@ -79,6 +80,7 @@ export function App() {
         <Route path="attendance" element={<AttendancePage />} />
         <Route path="payroll" element={<GateAny permissions={['payroll.read', 'compensation.read']}><PayrollPage /></GateAny>} />
         <Route path="payroll/runs/:id" element={<Gate permission="payroll.read"><PayrollRunPage /></Gate>} />
+        <Route path="payroll/settlements/:id" element={<Gate permission="payroll.read"><SettlementPage /></Gate>} />
         <Route path="payslips" element={<Gate permission="payslip.self"><PayslipsPage /></Gate>} />
         <Route path="payslips/:id" element={<PayslipPage />} />
         <Route path="recruitment" element={<GateAny permissions={['recruitment.read', 'recruitment.interview']}><RecruitmentPage /></GateAny>} />

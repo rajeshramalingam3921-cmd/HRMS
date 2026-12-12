@@ -1,7 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { FileText, Printer, ReceiptText } from 'lucide-react';
-import { formatPaise, type Payslip, type PayslipListItem } from '@peopleos/shared';
+import { formatPaise, type Payslip, type PayslipListItem, type SettlementDetail } from '@peopleos/shared';
 import { api } from '../lib/api';
 import { formatDate, formatDateTime } from '../lib/format';
 import { Button } from '../components/ui/Button';
@@ -12,16 +12,18 @@ import { SkeletonRows, Table, Td, Th } from '../components/ui/Table';
 import { TabPanel, Tabs, useUrlTab, type TabDef } from '../components/ui/Tabs';
 import { periodLabel } from './Payroll';
 import { MyIncomeTax } from './IncomeTax';
+import { MySettlement } from './Settlements';
 
-type SlipTab = 'payslips' | 'tax';
-const SLIP_TABS: TabDef<SlipTab>[] = [{ id: 'payslips', label: 'Payslips' }, { id: 'tax', label: 'Income tax' }];
+type SlipTab = 'payslips' | 'tax' | 'settlement';
 export function PayslipsPage() {
-  const [tab, setTab] = useUrlTab(SLIP_TABS, 'payslips');
+  const fnf = useQuery({ queryKey: ['my-settlement'], queryFn: () => api<SettlementDetail | null>('/api/settlements/mine') });
+  const tabs: TabDef<SlipTab>[] = [{ id: 'payslips', label: 'Payslips' }, { id: 'tax', label: 'Income tax' }, ...(fnf.data ? [{ id: 'settlement' as const, label: 'Final settlement' }] : [])];
+  const [tab, setTab] = useUrlTab(tabs, 'payslips');
   return (
     <>
       <PageHeader title="My payslips" description="Published once payroll for the month is locked" crumbs={[{ label: 'Home', to: '/' }, { label: 'Payslips' }]} />
-      <Tabs tabs={SLIP_TABS} active={tab} onChange={setTab} label="Pay sections" />
-      <TabPanel id={tab}>{tab === 'payslips' ? <PayslipList /> : <MyIncomeTax />}</TabPanel>
+      <Tabs tabs={tabs} active={tab} onChange={setTab} label="Pay sections" />
+      <TabPanel id={tab}>{tab === 'tax' ? <MyIncomeTax /> : tab === 'settlement' && fnf.data ? <MySettlement s={fnf.data} /> : <PayslipList />}</TabPanel>
     </>
   );
 }

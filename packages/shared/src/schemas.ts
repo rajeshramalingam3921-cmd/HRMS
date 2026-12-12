@@ -375,6 +375,33 @@ export const payrollAdjustmentSchema = z.object({
 });
 export const reopenSchema = z.object({ reason: trimmed(300) });
 
+// ---------------- Full-and-final settlement ----------------
+export const SETTLEMENT_STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'CANCELLED'] as const;
+export type SettlementStatus = (typeof SETTLEMENT_STATUSES)[number];
+export const SETTLEMENT_STATUS_LABELS: Record<SettlementStatus, string> = {
+  DRAFT: 'Draft', SUBMITTED: 'Awaiting approval', APPROVED: 'Approved', PAID: 'Marked paid', CANCELLED: 'Cancelled',
+};
+/** Leave encashment is company policy: which leave types, which pay components and the day divisor are chosen per statement. */
+export const settlementInputsSchema = z.object({
+  encashment: z.object({
+    leaveTypeIds: z.array(z.uuid()).min(1, 'Choose at least one leave type').max(20),
+    basisComponentIds: z.array(z.uuid()).min(1, 'Choose the pay components the daily rate is based on').max(20),
+    divisor: z.coerce.number().int('Whole days').min(1).max(31),
+  }).nullable().default(null),
+  notes: optionalText(1000),
+});
+export const settlementCreateSchema = settlementInputsSchema.extend({ employeeId: z.uuid() });
+export const settlementLineSchema = z.object({
+  kind: z.enum(['EARNING', 'DEDUCTION']),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_]{1,16}$/, 'Up to 16 letters, digits or _'),
+  label: trimmed(120),
+  amount: moneySchema.refine((p) => p > 0, 'Must be more than zero'),
+  note: optionalText(300),
+});
+export const settlementReturnSchema = z.object({ note: trimmed(500) });
+export const settlementPaidSchema = z.object({ paymentReference: trimmed(120) });
+export const settlementCancelSchema = z.object({ reason: trimmed(500) });
+
 // ---------------- Income tax (TDS) worksheet ----------------
 export const TAX_REGIMES = ['OLD', 'NEW'] as const;
 export type TaxRegime = (typeof TAX_REGIMES)[number];

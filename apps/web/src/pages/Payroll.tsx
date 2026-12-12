@@ -18,6 +18,7 @@ import { SkeletonRows, Table, Td, Th } from '../components/ui/Table';
 import { TabPanel, Tabs, useUrlTab, type TabDef } from '../components/ui/Tabs';
 import { useToast } from '../components/ui/Toast';
 import { IncomeTaxAdmin } from './IncomeTax';
+import { SettlementsList } from './Settlements';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 export const periodLabel = (p: string) => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${p}-01T00:00:00Z`));
@@ -316,11 +317,11 @@ function Rules() {
   );
 }
 
-type PayTab = 'runs' | 'components' | 'rules' | 'tax';
+type PayTab = 'runs' | 'settlements' | 'components' | 'rules' | 'tax';
 export function PayrollPage() {
   const { can } = useAuth();
   const tabs: TabDef<PayTab>[] = [
-    ...(can('payroll.read') ? [{ id: 'runs' as const, label: 'Runs' }] : []),
+    ...(can('payroll.read') ? [{ id: 'runs' as const, label: 'Runs' }, { id: 'settlements' as const, label: 'Settlements' }] : []),
     { id: 'components', label: 'Salary components' },
     { id: 'rules', label: 'Statutory rules' },
     { id: 'tax', label: 'Income tax' },
@@ -332,6 +333,7 @@ export function PayrollPage() {
       <Tabs tabs={tabs} active={tab} onChange={setTab} label="Payroll sections" />
       <TabPanel id={tab}>
         {tab === 'runs' && <Runs />}
+        {tab === 'settlements' && <SettlementsList />}
         {tab === 'components' && <Components />}
         {tab === 'rules' && <Rules />}
         {tab === 'tax' && <IncomeTaxAdmin />}

@@ -6,6 +6,7 @@ import * as m0004 from './0004_payroll.js';
 import * as m0005 from './0005_talent.js';
 import * as m0006 from './0006_learning.js';
 import * as m0007 from './0007_income_tax.js';
+import * as m0008 from './0008_final_settlement.js';
 
 /**
  * Migrations are registered explicitly (rather than read from disk) so they
@@ -20,6 +21,7 @@ const migrations: Record<string, Migration> = {
   '0005_talent': m0005,
   '0006_learning': m0006,
   '0007_income_tax': m0007,
+  '0008_final_settlement': m0008,
 };
 
 export const migrationProvider: MigrationProvider = {

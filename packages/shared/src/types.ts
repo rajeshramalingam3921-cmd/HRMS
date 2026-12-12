@@ -899,3 +899,49 @@ export interface TdsSuggestion {
   blockedReason: string | null;
   warningCount: number;
 }
+
+// ---------------- Full-and-final settlement ----------------
+export interface SettlementLine {
+  id: string;
+  kind: 'EARNING' | 'DEDUCTION';
+  code: string;
+  label: string;
+  amount: number;
+  source: 'COMPUTED' | 'MANUAL';
+  basis: Record<string, unknown>;
+}
+export interface SettlementSummary {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string };
+  lastWorkingDay: string;
+  status: 'DRAFT' | 'SUBMITTED' | 'APPROVED' | 'PAID' | 'CANCELLED';
+  earnings: number;
+  deductions: number;
+  net: number;
+  createdAt: string;
+}
+export interface SettlementDetail extends SettlementSummary {
+  inputs: { encashment: { leaveTypeIds: string[]; basisComponentIds: string[]; divisor: number } | null };
+  lines: SettlementLine[];
+  warnings: string[];
+  notes: string | null;
+  preparedBy: string | null;
+  submittedBy: string | null;
+  submittedAt: string | null;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  returnNote: string | null;
+  paidBy: string | null;
+  paidAt: string | null;
+  paymentReference: string | null;
+  cancelReason: string | null;
+  canEdit: boolean;
+  canApprove: boolean;
+}
+export interface SettlementCandidate {
+  id: string;
+  fullName: string;
+  employeeCode: string;
+  exitDate: string;
+  status: string;
+}
