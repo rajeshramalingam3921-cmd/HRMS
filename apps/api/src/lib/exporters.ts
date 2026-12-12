@@ -1,8 +1,8 @@
-import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import type { ReportColumnInfo } from '@peopleos/shared';
 import { csvRow } from './payroll.js';
 import { drawFitted, registerFonts } from './pdfFonts.js';
+import { writeXlsx, type XlsxCell } from './xlsx.js';
 
 /** A finished table to write out. Values come from runReport: money as decimal rupee strings, dates as YYYY-MM-DD. */
 export interface ExportTable {
@@ -27,36 +27,23 @@ export function toCsv(t: ExportTable): Buffer {
 }
 
 /** XLSX: typed cells (numbers, dates), frozen header, and an About sheet with the filters. Text is always written as text, never as a formula. */
-export async function toXlsx(t: ExportTable): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'NUVYENTRA PeopleOS';
-  wb.created = t.generatedAt;
-  const ws = wb.addWorksheet(t.title.slice(0, 31).replace(/[\\/*?:[\]]/g, ' '), { views: [{ state: 'frozen', ySplit: 1 }] });
-  ws.columns = t.columns.map((c) => ({
-    header: headLabel(c), key: c.key,
-    width: Math.min(40, Math.max(10, headLabel(c).length + 2, ...t.rows.slice(0, 200).map((r) => cellText(c, r[t.columns.indexOf(c)]!).length + 2))),
-    style: c.type === 'money' ? { numFmt: '#,##0.00' } : c.type === 'date' ? { numFmt: 'dd-mmm-yyyy' } : {},
-  }));
-  ws.getRow(1).font = { bold: true };
-  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD8E1ED' } };
-  for (const r of t.rows) {
-    ws.addRow(t.columns.map((c, i) => {
-      const v = r[i];
-      if (v === null || v === undefined) return null;
-      if (c.type === 'money' || c.type === 'number') return Number(v);
-      if (c.type === 'date') return new Date(`${v}T00:00:00Z`);
-      if (c.type === 'boolean') return v ? 'Yes' : 'No';
-      return { richText: [{ text: String(v) }] };
-    }));
-  }
-  if (t.rows.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: t.columns.length } };
-  const about = wb.addWorksheet('About');
-  about.columns = [{ width: 18 }, { width: 80 }];
-  for (const [k, v] of [['Report', t.title], ['Generated', stamp(t)], ['Rows', String(t.rows.length)], ...t.notes.map((n, i) => [i ? '' : 'Filters', n]),
-    ['Note', 'Contains only data the person who ran it is allowed to see. Handle as confidential.']] as [string, string][]) {
-    about.addRow([k, { richText: [{ text: v }] }]).getCell(1).font = { bold: true };
-  }
-  return Buffer.from(await wb.xlsx.writeBuffer());
+export function toXlsx(t: ExportTable): Buffer {
+  const width = (c: ReportColumnInfo, i: number) =>
+    Math.min(40, Math.max(10, headLabel(c).length + 2, ...t.rows.slice(0, 200).map((r) => cellText(c, r[i]!).length + 2)));
+  const cell = (c: ReportColumnInfo, v: string | number | boolean | null): XlsxCell => {
+    if (v === null || v === undefined) return null;
+    if (c.type === 'money') return { t: 'number', v: Number(v), fmt: 'money' };
+    if (c.type === 'number') return { t: 'number', v: Number(v) };
+    if (c.type === 'date') return { t: 'date', v: String(v) };
+    return { t: 'text', v: cellText(c, v) };
+  };
+  const about: [string, string][] = [['Report', t.title], ['Generated', stamp(t)], ['Rows', String(t.rows.length)], ...t.notes.map((n, i): [string, string] => [i ? '' : 'Filters', n]),
+    ['Note', 'Contains only data the person who ran it is allowed to see. Handle as confidential.']];
+  return writeXlsx([
+    { name: t.title, header: true, widths: t.columns.map(width),
+      rows: [t.columns.map((c): XlsxCell => ({ t: 'text', v: headLabel(c) })), ...t.rows.map((r) => t.columns.map((c, i) => cell(c, r[i]!)))] },
+    { name: 'About', widths: [18, 80], rows: about.map(([k, v]): XlsxCell[] => [{ t: 'text', v: k, bold: true }, { t: 'text', v }]) },
+  ], { creator: 'NUVYENTRA PeopleOS', created: t.generatedAt });
 }
 
 /** "1234567.50" → "12,34,567.50" (Indian digit grouping) without going through floating point. */

@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTenant, login, setupApp, type Client, type Tenant } from './helpers.js';
 
@@ -73,6 +74,11 @@ describe('report builder', () => {
     const x = await raw(hr, 'GET', exportUrl(def, 'xlsx'));
     expect(x.statusCode).toBe(200);
     expect(x.rawPayload.subarray(0, 2).toString()).toBe('PK');
+    // Formula-looking text is stored as an inline string; the workbook contains no formulas at all.
+    const sheet = strFromU8(unzipSync(new Uint8Array(x.rawPayload))['xl/worksheets/sheet1.xml']!);
+    expect(sheet).toContain('t="inlineStr"');
+    expect(sheet).toContain('=HYPERLINK(&quot;http://x&quot;)');
+    expect(sheet).not.toMatch(/<f[ >]/);
     const pdf = await raw(hr, 'GET', exportUrl(def, 'pdf'));
     expect(pdf.statusCode).toBe(200);
     expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');

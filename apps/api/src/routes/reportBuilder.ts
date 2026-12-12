@@ -46,7 +46,7 @@ export async function reportBuilderRoutes(app: FastifyInstance) {
     if (format === 'pdf' && res.rows.length > MAX_PDF_ROWS) throw badRequest(`PDF is limited to ${MAX_PDF_ROWS.toLocaleString('en-IN')} rows. Use Excel or CSV, or add filters.`);
     const tz = (await db.selectFrom('companies').select('timezone').where('id', '=', auth.companyId).executeTakeFirstOrThrow()).timezone;
     const table: ExportTable = { title, notes: await describeFilters(auth, def), generatedAt: new Date(), timezone: tz, columns: res.columns, rows: res.rows };
-    const body = format === 'csv' ? toCsv(table) : format === 'xlsx' ? await toXlsx(table) : await toPdf(table);
+    const body = format === 'csv' ? toCsv(table) : format === 'xlsx' ? toXlsx(table) : await toPdf(table);
     // Audit what was exported (source, columns, filters, size), never the contents.
     await writeAudit(db, req, {
       action: 'report.builder_exported', entityType: savedId ? 'report_definition' : 'report', entityId: savedId ?? def.source,

@@ -48,14 +48,17 @@ _Prepared 10 Dec 2026._
 | Secrets | Only in environment variables; `.env` is git-ignored; config validation prints variable names, never values |
 | Input limits | 256 KB body limit; Zod length/format limits on every field |
 
-**Open security items (not yet done):** MFA (TOTP), self-service password recovery (needs email delivery),
-encryption at rest for selected PII columns (beyond disk/managed-DB encryption), and data retention, export and
-erasure workflows. Also: a CSP and security headers for the web build served by the reverse proxy, a dependency
-audit in CI, and session listing/revocation UI.
+**Open security items (not yet done):** email delivery (invite and reset links are shown once to the administrator
+instead), data retention, export and erasure workflows, a Content Security Policy for the web build (set it at the
+reverse proxy), and a committed browser E2E suite (browser walkthroughs were run for each feature but are not in the
+repository). Done since the first audit: TOTP MFA with recovery codes, session listing and revocation, encryption at
+rest for MFA secrets, bank account numbers and uploaded files, and `npm audit --omit=dev --audit-level=high` in CI.
+Excel export no longer depends on exceljs (whose zip dependencies had open advisories): a small writer in
+`lib/xlsx.ts` produces the workbook with `fflate` and never writes formulas.
 
 ## 4. Tests
 
-`apps/api/test` holds 33 integration tests against real PostgreSQL:
+`apps/api/test` holds 156 integration tests in 18 files against real PostgreSQL, and `packages/shared/test` holds the shared unit tests. The first four files were:
 
 - **auth.test.ts:** health check, unauthenticated access, generic login errors, cookie flags, lockout, CSRF, logout revocation, password change revocation and strength, login rate limiting
 - **tenant-isolation.test.ts:** list isolation, 404 on cross-tenant read/update (employees, departments, branches), cross-tenant references rejected by API and database, company switching, tenant-scoped dashboard/search/audit, super-admin switching
