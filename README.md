@@ -115,7 +115,8 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 
 - Serve the web build (`apps/web/dist`) and the API under the **same origin** behind a reverse proxy that routes
   `/api/*` to the API. Session cookies are `HttpOnly`, `SameSite=Strict`, and `Secure` in production.
-- Terminate TLS at the proxy; set `TRUST_PROXY=true` there.
+- Terminate TLS at the proxy; set `TRUST_PROXY=true` there. A tested nginx example is in `deploy/nginx.conf.example`, with the web app's security headers in `deploy/nginx-security-headers.conf` (copy it to `/etc/nginx/snippets/`).
+- The web app runs under a strict Content Security Policy: only its own scripts, styles and fonts, `data:` images and same-origin API calls; no inline script and no `eval`. The policy lives in `apps/web/security-headers.ts` and is also served by `vite preview`; if you change one copy, change the nginx snippet too.
 - Run `npm run db:migrate` (or `node apps/api/dist/db/migrate.js up`) as a release step **after a verified backup**.
 - Health check: `GET /api/health` returns 503 when the database is unreachable.
 - Virus scanning: run clamd (for example the official `clamav/clamav` container, with signature updates via freshclam) reachable only from the API, and set `CLAMAV_HOST`/`CLAMAV_PORT`. Without it, uploads are stored and labelled "Not virus-scanned".

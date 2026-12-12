@@ -1,0 +1,45 @@
+# Example reverse proxy for NUVYENTRA PeopleOS. Adjust server_name, certificate paths, the directory
+# holding the web build (apps/web/dist) and the include path. Keep the API listening on 127.0.0.1 only
+# and set TRUST_PROXY=true in its environment so client IPs and HTTPS are seen correctly.
+#
+# Web app responses get the headers in nginx-security-headers.conf (the same values as
+# apps/web/security-headers.ts, which `vite preview` and the browser tests use). API responses keep the
+# API's own security headers (Helmet). Checked with `nginx -t` and a live request on nginx 1.24.
+
+server {
+    # Works on every nginx version; on 1.25.1+ you may write `listen 443 ssl;` plus `http2 on;` instead.
+    listen 443 ssl http2;
+    server_name hr.example.com;
+
+    ssl_certificate     /etc/ssl/certs/hr.example.com.pem;
+    ssl_certificate_key /etc/ssl/private/hr.example.com.key;
+
+    root /srv/peopleos/apps/web/dist;
+    client_max_body_size 12m; # a little above MAX_UPLOAD_MB
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    # Hashed build assets can be cached for a long time; index.html must not be.
+    location /assets/ {
+        include /etc/nginx/snippets/nginx-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location / {
+        include /etc/nginx/snippets/nginx-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri /index.html;
+    }
+}
+
+server {
+    listen 80;
+    server_name hr.example.com;
+    return 301 https://$host$request_uri;
+}
