@@ -29,6 +29,7 @@ import { learningRoutes } from './routes/learning.js';
 import { learningAutomationRoutes } from './routes/learningAutomation.js';
 import { taxRoutes } from './routes/tax.js';
 import { settlementRoutes } from './routes/settlements.js';
+import { privacyRoutes } from './routes/privacy.js';
 import { documentRoutes } from './routes/documents.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { createAnthropicAssistant, type AssistantClient } from './lib/assistant.js';
@@ -132,6 +133,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: As
   await app.register(taxRoutes);
   await app.register(settlementRoutes);
   await app.register(documentRoutes);
+  await app.register(privacyRoutes);
   await app.register(reportRoutes);
   await app.register(reportBuilderRoutes);
   await app.register(assistantRoutes);

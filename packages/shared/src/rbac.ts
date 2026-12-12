@@ -80,11 +80,13 @@ export const PERMISSIONS = [
   'policy.manage',
   'report.export',
   'ai.use',
+  'privacy.manage', // export an employee's personal data on request; request anonymisation of long-exited employees
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const PERMISSION_LABELS: Partial<Record<Permission, string>> = {
   'payroll.approve': 'Approve and lock payroll',
+  'privacy.manage': 'Handle personal-data requests',
   'employee.sensitive.read': 'View personal details',
 };
 
@@ -116,6 +118,7 @@ export const ROLE_DEFINITIONS: Record<Role, RoleDefinition> = {
       'attendance.approve', 'attendance.manage', 'compensation.read', 'payroll.read', 'recruitment.read',
       'recruitment.manage', 'recruitment.interview', 'lifecycle.manage', 'performance.review', 'performance.manage',
       'helpdesk.manage', 'announcement.manage', 'policy.manage', 'report.export', 'learning.read', 'learning.assign', 'learning.manage',
+      'privacy.manage',
     ],
     employeeScope: 'company',
   },

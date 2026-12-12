@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
-import { Monitor, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Download, Monitor, ShieldCheck, ShieldOff } from 'lucide-react';
 import { ROLE_LABELS, type MfaSetupResponse, type SessionInfo } from '@peopleos/shared';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, downloadFile } from '../lib/api';
+import { errText } from '../lib/forms';
 import { useAuth } from '../lib/auth';
 import { formatDateTime } from '../lib/format';
 import { Button } from '../components/ui/Button';
@@ -172,7 +173,35 @@ export function AccountPage() {
         </Card>
         <MfaCard />
         <SessionsCard />
+        <MyDataCard />
       </div>
     </>
+  );
+}
+
+/** Right of access: the employee downloads everything PeopleOS holds about them (audited). */
+function MyDataCard() {
+  const { me } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!me?.employeeId) return null;
+  const download = async () => {
+    setBusy(true);
+    try {
+      await downloadFile('/api/me/personal-data', 'personal-data.json');
+      toast('success', 'Your data has been downloaded.');
+    } catch (e) {
+      toast('error', errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title="Your personal data" description="Download a copy of the personal data PeopleOS holds about you: profile, contacts, leave, attendance, pay, learning, documents list and more, as a JSON file. Each download is recorded in the audit log." />
+      <div className="p-4">
+        <Button icon={<Download className="size-4" />} loading={busy} onClick={() => void download()}>Download my data</Button>
+      </div>
+    </Card>
   );
 }

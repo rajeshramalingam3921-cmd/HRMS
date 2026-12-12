@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Lock, Pencil, UserX } from 'lucide-react';
+import { Clock, Download, Lock, Pencil, UserX } from 'lucide-react';
 import { EMPLOYMENT_TYPE_LABELS, type EmployeeDetail, type TimelineEvent } from '@peopleos/shared';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, downloadFile } from '../lib/api';
+import { errText } from '../lib/forms';
+import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../lib/auth';
 import { CompensationPanel } from '../components/CompensationPanel';
 import { formatDate, formatDateTime, humanize, initials } from '../lib/format';
@@ -32,6 +34,7 @@ export function EmployeeDetailPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('overview');
   const { can, me } = useAuth();
+  const toast = useToast();
   const tabs = TABS.filter((t) => (t !== 'compensation' || can('compensation.read') || me?.employeeId === id)
     && (t !== 'documents' || can('employee.sensitive.read') || me?.employeeId === id));
   const { data: e, isPending, error } = useQuery({ queryKey: ['employee', id], queryFn: () => api<EmployeeDetail>(`/api/employees/${id}`) });
@@ -58,7 +61,15 @@ export function EmployeeDetailPage() {
       <PageHeader
         title={e.fullName}
         crumbs={[{ label: 'Home', to: '/' }, { label: 'Employees', to: '/employees' }, { label: e.fullName }]}
-        actions={e.canEdit && <Button variant="primary" icon={<Pencil className="size-4" />} onClick={() => navigate(`/employees/${e.id}/edit`)}>Edit</Button>}
+        actions={<>
+          {can('privacy.manage') && can('employee.sensitive.read') && me?.employeeId !== e.id && (
+            <Button icon={<Download className="size-4" />} title="For a personal-data request from this employee. The download is audited."
+              onClick={() => downloadFile(`/api/employees/${e.id}/personal-data`, 'personal-data.json')
+                .then(() => toast('success', 'Personal data downloaded. The download has been recorded in the audit log.'))
+                .catch((x) => toast('error', errText(x)))}>Personal data</Button>
+          )}
+          {e.canEdit && <Button variant="primary" icon={<Pencil className="size-4" />} onClick={() => navigate(`/employees/${e.id}/edit`)}>Edit</Button>}
+        </>}
       />
       <Card className="mb-4">
         <div className="flex flex-wrap items-center gap-4 p-5">
