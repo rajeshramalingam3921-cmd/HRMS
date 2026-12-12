@@ -1,5 +1,5 @@
 import type { DataScope, Permission, Role } from './rbac.js';
-import type { CandidateStage, EmployeeStatus, EmploymentType, RequisitionStatus, TicketPriority, TicketStatus } from './schemas.js';
+import type { ReportBuilderDefinition, CandidateStage, EmployeeStatus, EmploymentType, RequisitionStatus, TicketPriority, TicketStatus } from './schemas.js';
 
 export interface ApiErrorBody {
   error: { code: string; message: string; fields?: Record<string, string> };
@@ -985,4 +985,39 @@ export interface EmployeeDocuments {
   canUpload: boolean;
   canArchive: boolean;
   maxUploadMb: number;
+}
+
+export interface ReportColumnInfo {
+  key: string;
+  label: string;
+  type: 'text' | 'date' | 'number' | 'money' | 'boolean';
+  /** Text columns with few values can be grouped on. */
+  groupable: boolean;
+}
+export interface ReportSourceInfo {
+  id: 'employees' | 'leave' | 'training';
+  label: string;
+  description: string;
+  /** Only the columns this user may see. */
+  columns: ReportColumnInfo[];
+  statusOptions: { value: string; label: string }[];
+  dateFilterLabel: string;
+}
+export interface ReportResult {
+  columns: ReportColumnInfo[];
+  rows: (string | number | boolean | null)[][];
+  /** Rows returned (preview may be truncated). */
+  total: number;
+  truncated: boolean;
+  /** Columns in the definition the user may not see, left out. */
+  omitted: string[];
+}
+export interface SavedReport {
+  id: string;
+  name: string;
+  shared: boolean;
+  definition: ReportBuilderDefinition;
+  createdBy: string | null;
+  mine: boolean;
+  updatedAt: string;
 }

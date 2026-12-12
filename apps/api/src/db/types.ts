@@ -1,4 +1,5 @@
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from 'kysely';
+import type { ReportBuilderDefinition } from '@peopleos/shared';
 import type { EmployeeStatus, EmploymentType, Role } from '@peopleos/shared';
 
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
@@ -237,6 +238,18 @@ export type LeaveApprovalKind = 'MANAGER' | 'SKIP_LEVEL' | 'HR';
 export interface LeaveApprovalStepConfig { kind: LeaveApprovalKind; minDays: number }
 /** One step of a request's resolved chain. approverEmployeeId is set for MANAGER / SKIP_LEVEL. */
 export interface LeaveChainStep { kind: LeaveApprovalKind; approverEmployeeId?: string | null; fallback?: boolean }
+
+export interface ReportDefinitionsTable {
+  id: Generated<string>;
+  company_id: string;
+  name: string;
+  source: 'employees' | 'leave' | 'training';
+  definition: ColumnType<ReportBuilderDefinition, string, string>;
+  shared: Generated<boolean>;
+  created_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
 
 export interface LeaveApprovalsTable {
   id: Generated<string>;
@@ -662,6 +675,7 @@ export interface Database {
   leave_requests: LeaveRequestsTable;
   leave_ledger: LeaveLedgerTable;
   leave_approvals: LeaveApprovalsTable;
+  report_definitions: ReportDefinitionsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;

@@ -10,6 +10,8 @@ import { Card, CardHeader } from '../components/ui/Card';
 import { Alert, EmptyState, Skeleton } from '../components/ui/Feedback';
 import { Field, Input, Select } from '../components/ui/Form';
 import { PageHeader } from '../components/ui/PageHeader';
+import { TabPanel, Tabs, useUrlTab, type TabDef } from '../components/ui/Tabs';
+import { ReportBuilder, SavedReports, type BuilderState } from './ReportBuilder';
 import { useToast } from '../components/ui/Toast';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,13 +46,14 @@ function ReportCard({ report }: { report: ReportDefinition }) {
   );
 }
 
-export function ReportsPage() {
+type ReportsTab = 'builder' | 'saved' | 'standard';
+const TABS: TabDef<ReportsTab>[] = [{ id: 'builder', label: 'Report builder' }, { id: 'saved', label: 'Saved reports' }, { id: 'standard', label: 'Standard reports' }];
+
+function StandardReports() {
   const { can } = useAuth();
   const { data, isPending, error } = useQuery({ queryKey: ['reports'], queryFn: () => api<ReportDefinition[]>('/api/reports') });
   return (
     <>
-      <PageHeader title="Reports" description="Download reports as CSV. Each report contains only the people and records you are allowed to see."
-        crumbs={[{ label: 'Home', to: '/' }, { label: 'Reports' }]} />
       <div className="mb-5">
         <Alert tone="info" title="Exports are logged">
           Every download is recorded in the audit log with its filters and row count.
@@ -60,6 +63,23 @@ export function ReportsPage() {
       {error ? <Alert>{errText(error)}</Alert> : isPending ? <div className="grid gap-5 md:grid-cols-2"><Skeleton className="h-44" /><Skeleton className="h-44" /></div>
         : !data.length ? <Card><EmptyState icon={BarChart3} title="No reports available" description="Your role does not include any report exports." /></Card>
           : <div className="grid gap-5 md:grid-cols-2">{data.map((r) => <ReportCard key={r.id} report={r} />)}</div>}
+    </>
+  );
+}
+
+export function ReportsPage() {
+  const [tab, setTab] = useUrlTab(TABS, 'builder');
+  const [builder, setBuilder] = useState<BuilderState | null>(null);
+  return (
+    <>
+      <PageHeader title="Reports" description="Build, save and download reports as Excel, PDF or CSV. Every report contains only the people, records and fields you are allowed to see, and every download is logged."
+        crumbs={[{ label: 'Home', to: '/' }, { label: 'Reports' }]} />
+      <Tabs tabs={TABS} active={tab} onChange={setTab} label="Report sections" />
+      <TabPanel id={tab}>
+        {tab === 'builder' && <ReportBuilder state={builder} setState={setBuilder} />}
+        {tab === 'saved' && <SavedReports onOpen={(s) => { setBuilder(s); setTab('builder'); }} />}
+        {tab === 'standard' && <StandardReports />}
+      </TabPanel>
       <p className="mt-5 flex items-center gap-2 text-xs text-muted"><ShieldCheck className="size-4" aria-hidden />Values that look like spreadsheet formulas are escaped so they open as plain text.</p>
     </>
   );

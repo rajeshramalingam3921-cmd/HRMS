@@ -738,3 +738,35 @@ export const skillUpdateSchema = skillSchema.partial().extend({ isActive: z.bool
 export const mySkillsSchema = z.object({
   skills: z.array(z.object({ skillId: z.uuid(), level: z.number().int().min(1).max(4) })).max(100),
 });
+
+// ---------------------------------------------------------------- Report builder
+export const REPORT_SOURCES = ['employees', 'leave', 'training'] as const;
+export type ReportSource = (typeof REPORT_SOURCES)[number];
+export const REPORT_FORMATS = ['csv', 'xlsx', 'pdf'] as const;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
+const columnKey = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/, 'Unknown column');
+
+/** A report the user builds: columns, filters, optional grouping. Column keys are checked against the source on the server. */
+export const reportBuilderDefinitionSchema = z.object({
+  source: z.enum(REPORT_SOURCES),
+  columns: z.array(columnKey).min(1, 'Choose at least one column').max(25, 'Up to 25 columns'),
+  filters: z.object({
+    departmentId: optionalUuid,
+    branchId: optionalUuid,
+    employeeStatus: z.array(z.enum(EMPLOYEE_STATUSES)).max(5).optional(),
+    employmentType: z.enum(EMPLOYMENT_TYPES).nullable().optional(),
+    status: z.string().regex(/^[A-Z_]{1,20}$/).nullable().optional(),
+    from: isoDate.nullable().optional(),
+    to: isoDate.nullable().optional(),
+  }).default({}).refine((f) => !f.from || !f.to || f.from <= f.to, { message: 'From must be on or before To', path: ['to'] }),
+  groupBy: columnKey.nullable().optional(),
+  sortBy: columnKey.nullable().optional(),
+  sortDir: z.enum(['asc', 'desc']).default('asc'),
+}).refine((d) => !d.groupBy || d.columns.includes(d.groupBy), { message: 'Group by a column you selected', path: ['groupBy'] });
+export type ReportBuilderDefinition = z.infer<typeof reportBuilderDefinitionSchema>;
+
+export const savedReportSchema = z.object({
+  name: trimmed(80),
+  shared: z.boolean().default(false),
+  definition: reportBuilderDefinitionSchema,
+});

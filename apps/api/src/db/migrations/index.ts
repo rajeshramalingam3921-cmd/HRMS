@@ -7,6 +7,7 @@ import * as m0005 from './0005_talent.js';
 import * as m0006 from './0006_learning.js';
 import * as m0007 from './0007_income_tax.js';
 import * as m0008 from './0008_final_settlement.js';
+import * as m0011 from './0011_report_definitions.js';
 import * as m0010 from './0010_leave_approval_chain.js';
 import * as m0009 from './0009_documents.js';
 
@@ -26,6 +27,7 @@ const migrations: Record<string, Migration> = {
   '0008_final_settlement': m0008,
   '0009_documents': m0009,
   '0010_leave_approval_chain': m0010,
+  '0011_report_definitions': m0011,
 };
 
 export const migrationProvider: MigrationProvider = {
