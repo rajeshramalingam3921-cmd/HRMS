@@ -19,13 +19,13 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const company = me.activeCompany;
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:px-5">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line bg-surface/85 px-3 backdrop-blur-md supports-[backdrop-filter]:bg-surface/75 sm:px-6">
       <IconButton label="Open navigation" onClick={onOpenMobileNav} className="lg:hidden"><Menu className="size-5" /></IconButton>
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-1">
         {me.memberships.length > 1 && (
           <Popover label="Switch company" width="w-72" trigger={(p) => (
-            <button type="button" {...p} className="hidden h-9 items-center gap-2 rounded-[var(--radius-control)] px-2.5 text-sm text-ink hover:bg-accent-soft md:flex">
+            <button type="button" {...p} className="hidden h-9 items-center gap-2 rounded-[var(--radius-control)] border border-line bg-surface px-2.5 text-sm text-ink hover:bg-surface-2 md:flex">
               <Building2 className="size-4 text-muted" aria-hidden />
               <span className="max-w-40 truncate">{company?.companyName ?? 'Select company'}</span>
               <ChevronDown className="size-3.5 text-muted" aria-hidden />
@@ -57,8 +57,12 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
         </IconButton>
         <NotificationsMenu />
         <Popover label="Account menu" width="w-64" trigger={(p) => (
-          <button type="button" {...p} aria-label="Account menu" className="ml-1 flex items-center gap-2 rounded-[var(--radius-control)] p-1 pr-2 hover:bg-accent-soft">
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-on-primary" aria-hidden>{initials(me.user.fullName)}</span>
+          <button type="button" {...p} aria-label={`Account menu for ${me.user.fullName}`} className="ml-1 flex items-center gap-2.5 rounded-full border border-transparent p-1 pr-2.5 hover:border-line hover:bg-surface-2">
+            <span className="brand-tile flex size-8 items-center justify-center rounded-full text-[11.5px] font-semibold text-white" aria-hidden>{initials(me.user.fullName)}</span>
+            <span className="hidden min-w-0 text-left leading-tight xl:block">
+              <span className="block max-w-36 truncate text-[13px] font-medium text-ink">{me.user.fullName}</span>
+              {company && <span className="block max-w-36 truncate text-[11.5px] text-muted">{ROLE_LABELS[company.role]}</span>}
+            </span>
             <ChevronDown className="hidden size-3.5 text-muted sm:block" aria-hidden />
           </button>
         )}>

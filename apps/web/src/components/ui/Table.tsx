@@ -20,7 +20,7 @@ export function Th({ children, className, sort, onSort }: {
 }) {
   const aria = sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : onSort ? 'none' : undefined;
   return (
-    <th scope="col" aria-sort={aria} className={clsx('border-b border-line bg-surface-2 px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-muted whitespace-nowrap', className)}>
+    <th scope="col" aria-sort={aria} className={clsx('border-b border-line bg-surface-2 px-4 py-2.5 text-left text-[11.5px] font-semibold uppercase tracking-[0.06em] text-muted whitespace-nowrap', className)}>
       {onSort ? (
         <button type="button" onClick={onSort} className="inline-flex items-center gap-1 uppercase hover:text-ink">
           {children}

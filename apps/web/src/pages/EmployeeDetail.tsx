@@ -60,7 +60,7 @@ export function EmployeeDetailPage() {
       />
       <Card className="mb-4">
         <div className="flex flex-wrap items-center gap-4 p-5">
-          <div className="flex size-14 items-center justify-center rounded-full bg-primary text-lg font-semibold text-on-primary" aria-hidden>{initials(e.fullName)}</div>
+          <div className="brand-tile flex size-14 items-center justify-center rounded-full text-lg font-semibold text-white" aria-hidden>{initials(e.fullName)}</div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-lg font-semibold">{e.fullName}</p>

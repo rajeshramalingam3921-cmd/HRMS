@@ -47,7 +47,7 @@ export function GlobalSearch() {
   if (!can('employee.read')) return null;
   return (
     <div className="relative w-full max-w-md">
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
+      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
       <input
         ref={inputRef}
         type="search"
@@ -67,9 +67,9 @@ export function GlobalSearch() {
           if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active].to); }
           if (e.key === 'Escape') { setOpen(false); }
         }}
-        className="h-9 w-full rounded-[var(--radius-control)] border border-line bg-surface-2 pl-9 pr-14 text-sm text-ink placeholder:text-muted focus:border-focus focus:bg-surface focus:outline-none focus:ring-2 focus:ring-focus/30"
+        className="h-10 w-full rounded-full border border-line bg-surface-2 pl-10 pr-14 text-sm text-ink placeholder:text-muted focus:border-focus focus:bg-surface focus:outline-none focus:ring-2 focus:ring-focus/30"
       />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1.5 text-[11px] text-muted sm:block">Ctrl K</kbd>
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-line bg-surface px-1.5 py-px text-[11px] font-medium text-muted sm:block">Ctrl K</kbd>
       {showList && (
         <ul id="global-search-results" role="listbox" aria-label="Search results"
           className="absolute left-0 right-0 top-full z-40 mt-2 max-h-96 overflow-y-auto rounded-[var(--radius-card)] border border-line bg-surface py-1 shadow-[var(--shadow-pop)]">
@@ -78,8 +78,8 @@ export function GlobalSearch() {
           ) : results.map((r, i) => (
             <li key={r.key} id={`gs-${r.key}`} role="option" aria-selected={i === active}
               onMouseDown={(e) => { e.preventDefault(); go(r.to); }} onMouseEnter={() => setActive(i)}
-              className={`flex cursor-pointer items-center gap-3 px-3.5 py-2 ${i === active ? 'bg-accent-soft' : ''}`}>
-              <r.icon className="size-4 text-muted" aria-hidden />
+              className={`flex cursor-pointer items-center gap-3 px-3.5 py-2 ${i === active ? 'bg-primary-soft' : ''}`}>
+              <r.icon className={`size-4 ${i === active ? 'text-primary' : 'text-muted'}`} aria-hidden />
               <div className="min-w-0">
                 <p className="truncate text-sm text-ink">{r.label}</p>
                 {r.sub && <p className="truncate text-xs text-muted">{r.sub}</p>}
