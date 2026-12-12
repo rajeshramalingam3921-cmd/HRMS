@@ -17,6 +17,9 @@ export const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.ro
 const ACCEPT = 'application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg';
 
 /** A file input with the size check done before sending; the server still checks type and size. */
+/** Honest label: files are only called scanned when ClamAV actually scanned them. */
+export const scanLabel = (s: 'CLEAN' | 'NOT_SCANNED') => (s === 'CLEAN' ? 'Virus-scanned' : 'Not virus-scanned');
+
 export function FilePicker({ file, setFile, maxMb, error }: { file: File | null; setFile: (f: File | null) => void; maxMb: number; error?: string }) {
   const [local, setLocal] = useState<string | null>(null);
   return (
@@ -80,7 +83,7 @@ export function DocumentsPanel({ employeeId }: { employeeId: string }) {
           <tbody>
             {isPending ? <SkeletonRows cols={5} rows={2} /> : data?.documents.map((d) => (
               <tr key={d.id} className={d.status === 'ARCHIVED' ? 'text-muted' : ''}>
-                <Td><p className="font-medium">{d.title}</p><p className="text-xs text-muted">{d.file.name} · {fileSize(d.file.size)}</p>
+                <Td><p className="font-medium">{d.title}</p><p className="text-xs text-muted">{d.file.name} · {fileSize(d.file.size)} · {scanLabel(d.file.scanStatus)}</p>
                   {d.status === 'ARCHIVED' && <p className="text-xs">Archived by {d.archivedBy} · {d.archiveReason}</p>}</Td>
                 <Td className="hidden md:table-cell">{DOCUMENT_CATEGORY_LABELS[d.category as DocumentCategory] ?? d.category}</Td>
                 <Td className="hidden sm:table-cell">{d.expiresOn ? <>{formatDate(d.expiresOn)}{d.expiry === 'EXPIRED' && <> <Badge tone="danger">Expired</Badge></>}{d.expiry === 'EXPIRING' && <> <Badge tone="warning">Expiring</Badge></>}</> : '—'}</Td>

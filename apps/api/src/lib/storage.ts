@@ -7,10 +7,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { FastifyRequest } from 'fastify';
 import type { Kysely } from 'kysely';
 import type { Database } from '../db/types.js';
 import type { Encryptor } from './crypto.js';
+import { writeAudit } from './audit.js';
 import { AppError } from './errors.js';
+import { ScannerUnavailableError, type VirusScanner } from './virusScan.js';
 
 export interface FileStorage {
   put(key: string, data: Buffer): Promise<void>;
@@ -50,17 +53,42 @@ export function safeFileName(name: string | undefined, type: AllowedType): strin
   return `${stem}.${ALLOWED_TYPES[type]}`;
 }
 
+/**
+ * Validates, optionally virus-scans, encrypts and stores an upload. With a scanner configured,
+ * an infected file is refused (and the attempt audited, without the file) and an unreachable
+ * scanner refuses the upload; without one the file is stored as NOT_SCANNED.
+ */
 export async function storeUpload(db: Kysely<Database>, storage: FileStorage, enc: Encryptor,
-  f: { companyId: string; userId: string; name: string | undefined; data: unknown }) {
+  f: { companyId: string; userId: string; name: string | undefined; data: unknown },
+  scan?: { scanner: VirusScanner | null; req: FastifyRequest | null }) {
   if (!Buffer.isBuffer(f.data) || f.data.length === 0) throw new AppError(400, 'NO_FILE', 'Choose a file to upload.');
   const type = sniffType(f.data);
   if (!type) throw new AppError(415, 'UNSUPPORTED_FILE', 'Only PDF, PNG and JPEG files can be uploaded.');
+  let scanStatus: 'CLEAN' | 'NOT_SCANNED' = 'NOT_SCANNED';
+  if (scan?.scanner) {
+    let result;
+    try {
+      result = await scan.scanner.scan(f.data);
+    } catch (err) {
+      if (err instanceof ScannerUnavailableError) {
+        scan.req?.log.error({ err: err.message }, 'virus scanner unavailable; upload refused');
+        throw new AppError(503, 'SCANNER_UNAVAILABLE', 'Uploads are paused because the virus scanner cannot be reached. Please try again later.');
+      }
+      throw err;
+    }
+    if (result.status === 'INFECTED') {
+      await writeAudit(db as never, scan.req, { action: 'file.rejected_by_scanner', entityType: 'stored_file', companyId: f.companyId, metadata: { signature: result.signature, type, size: f.data.length } });
+      throw new AppError(422, 'FILE_INFECTED', 'This file was rejected by the virus scanner and was not saved.');
+    }
+    scanStatus = 'CLEAN';
+  }
   const key = randomBytes(24).toString('hex');
   await storage.put(key, enc.encryptBytes(f.data));
   const row = await db.insertInto('stored_files').values({
     company_id: f.companyId, storage_key: key, original_name: safeFileName(f.name, type), content_type: type, size_bytes: f.data.length,
     sha256: createHash('sha256').update(f.data).digest('hex'), uploaded_by: f.userId,
-  }).returning(['id', 'original_name', 'content_type', 'size_bytes']).executeTakeFirstOrThrow();
+    scan_status: scanStatus, scanned_at: scanStatus === 'CLEAN' ? new Date() : null,
+  }).returning(['id', 'original_name', 'content_type', 'size_bytes', 'scan_status']).executeTakeFirstOrThrow();
   return row;
 }
 

@@ -660,6 +660,7 @@ export interface FinalSettlementLinesTable {
 export interface StoredFilesTable {
   id: Generated<string>; company_id: string; storage_key: string; original_name: string; content_type: string; size_bytes: number;
   sha256: string; uploaded_by: string | null; created_at: TS;
+  scan_status: Generated<'CLEAN' | 'NOT_SCANNED'>; scanned_at: Date | null;
 }
 export interface EmployeeDocumentsTable {
   id: Generated<string>; company_id: string; employee_id: string; file_id: string; category: string; title: string; expires_on: NullDate;

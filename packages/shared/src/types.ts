@@ -835,7 +835,7 @@ export interface Certification {
   expiry: 'NONE' | 'VALID' | 'EXPIRING' | 'EXPIRED';
   canEdit: boolean;
   canReview: boolean;
-  attachment: { name: string; size: number } | null;
+  attachment: { name: string; size: number; scanStatus: 'CLEAN' | 'NOT_SCANNED' } | null;
 }
 
 export interface Skill { id: string; name: string; category: string | null; isActive: boolean; holders: number }
@@ -977,7 +977,7 @@ export interface EmployeeDocument {
   expiresOn: string | null;
   expiry: 'NONE' | 'VALID' | 'EXPIRING' | 'EXPIRED';
   status: 'ACTIVE' | 'ARCHIVED';
-  file: { name: string; type: string; size: number };
+  file: { name: string; type: string; size: number; scanStatus: 'CLEAN' | 'NOT_SCANNED' };
   uploadedBy: string | null;
   createdAt: string;
   archivedBy: string | null;

@@ -24,6 +24,10 @@ const envSchema = z.object({
   /** Directory for uploaded files (encrypted at rest). Keep it outside any web root and back it up with the database. */
   FILE_STORAGE_DIR: z.string().min(1).default('./var/uploads'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
+  /** Optional ClamAV daemon (clamd) for scanning uploads. Unset = uploads are stored unscanned and marked so. When set, uploads are refused if it cannot be reached. */
+  CLAMAV_HOST: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
+  CLAMAV_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(15000),
   /** Opt-in built-in daily jobs (learning automation, document and certification expiry alerts). Off by default. */
   SCHEDULED_JOBS: z
     .enum(['true', 'false'])

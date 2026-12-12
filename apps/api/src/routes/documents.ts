@@ -8,6 +8,7 @@ import { writeAudit } from '../lib/audit.js';
 import { conflict, forbidden, notFound } from '../lib/errors.js';
 import { LocalFileStorage, loadFile, storeUpload } from '../lib/storage.js';
 import { parse } from '../lib/validate.js';
+import { scannerFromConfig } from '../lib/virusScan.js';
 
 type Scoped = AuthContext & { companyId: string };
 const idParam = z.object({ id: z.uuid() });
@@ -25,6 +26,7 @@ const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 export async function documentRoutes(app: FastifyInstance) {
   const { db, config, encryptor } = app;
   const storage = new LocalFileStorage(config.FILE_STORAGE_DIR);
+  const scanner = scannerFromConfig(config);
   const maxBytes = config.MAX_UPLOAD_MB * 1024 * 1024;
   // Scoped to this plugin: only these routes accept raw file bodies.
   app.addContentTypeParser(['application/pdf', 'image/png', 'image/jpeg', 'application/octet-stream'], { parseAs: 'buffer', bodyLimit: maxBytes },
@@ -60,14 +62,14 @@ export async function documentRoutes(app: FastifyInstance) {
     let query = db.selectFrom('employee_documents as d').innerJoin('stored_files as f', 'f.id', 'd.file_id')
       .leftJoin('users as u', 'u.id', 'd.uploaded_by').leftJoin('users as x', 'x.id', 'd.archived_by')
       .select(['d.id', 'd.category', 'd.title', 'd.expires_on', 'd.status', 'd.created_at', 'd.archived_at', 'd.archive_reason',
-        'f.original_name', 'f.content_type', 'f.size_bytes', 'u.full_name as uploader', 'x.full_name as archiver',
+        'f.original_name', 'f.content_type', 'f.size_bytes', 'f.scan_status', 'u.full_name as uploader', 'x.full_name as archiver',
         sql<string>`CASE WHEN d.expires_on IS NULL THEN 'NONE' WHEN d.expires_on < current_date THEN 'EXPIRED' WHEN d.expires_on <= current_date + 30 THEN 'EXPIRING' ELSE 'VALID' END`.as('expiry')])
       .where('d.company_id', '=', auth.companyId).where('d.employee_id', '=', id);
     if (q.archived === 'false') query = query.where('d.status', '=', 'ACTIVE');
     const rows = await query.orderBy('d.status').orderBy('d.created_at', 'desc').execute();
     const documents: EmployeeDocument[] = rows.map((r) => ({
       id: r.id, category: r.category, title: r.title, expiresOn: r.expires_on, expiry: r.expiry as EmployeeDocument['expiry'], status: r.status,
-      file: { name: r.original_name, type: r.content_type, size: r.size_bytes }, uploadedBy: r.uploader, createdAt: iso(r.created_at)!,
+      file: { name: r.original_name, type: r.content_type, size: r.size_bytes, scanStatus: r.scan_status }, uploadedBy: r.uploader, createdAt: iso(r.created_at)!,
       archivedBy: r.archiver, archivedAt: iso(r.archived_at), archiveReason: r.archive_reason,
     }));
     return { documents, canUpload: a.upload, canArchive: a.archive, maxUploadMb: config.MAX_UPLOAD_MB };
@@ -80,12 +82,12 @@ export async function documentRoutes(app: FastifyInstance) {
     const a = await docAccess(auth, id);
     if (!a.inScope) throw notFound('Employee not found');
     if (!a.upload) throw forbidden();
-    const file = await storeUpload(db, storage, encryptor, { companyId: auth.companyId, userId: auth.user.id, name: meta.name, data: req.body });
+    const file = await storeUpload(db, storage, encryptor, { companyId: auth.companyId, userId: auth.user.id, name: meta.name, data: req.body }, { scanner, req });
     const row = await db.insertInto('employee_documents').values({
       company_id: auth.companyId, employee_id: id, file_id: file.id, category: meta.category, title: meta.title, expires_on: meta.expiresOn ?? null,
       uploaded_by: auth.user.id,
     }).returning('id').executeTakeFirstOrThrow();
-    await writeAudit(db, req, { action: 'document.uploaded', entityType: 'employee_document', entityId: row.id, metadata: { employeeId: id, category: meta.category, type: file.content_type, size: file.size_bytes } });
+    await writeAudit(db, req, { action: 'document.uploaded', entityType: 'employee_document', entityId: row.id, metadata: { employeeId: id, category: meta.category, type: file.content_type, size: file.size_bytes, scan: file.scan_status } });
     return reply.code(201).send({ id: row.id });
   });
 
@@ -137,9 +139,9 @@ export async function documentRoutes(app: FastifyInstance) {
     const { name } = parse(z.object({ name: z.string().max(255).optional() }), req.query);
     const { k, edit } = await certAccess(auth, id);
     if (!edit) throw forbidden();
-    const file = await storeUpload(db, storage, encryptor, { companyId: auth.companyId, userId: auth.user.id, name, data: req.body });
+    const file = await storeUpload(db, storage, encryptor, { companyId: auth.companyId, userId: auth.user.id, name, data: req.body }, { scanner, req });
     await db.updateTable('certifications').set({ file_id: file.id, status: 'PENDING', verified_by: null, verified_at: null, review_note: null }).where('id', '=', id).execute();
-    await writeAudit(db, req, { action: 'certification.attachment_added', entityType: 'certification', entityId: id, metadata: { employeeId: k.employee_id, replaced: !!k.file_id } });
+    await writeAudit(db, req, { action: 'certification.attachment_added', entityType: 'certification', entityId: id, metadata: { employeeId: k.employee_id, replaced: !!k.file_id, scan: file.scan_status } });
     return reply.code(201).send({ ok: true });
   });
 

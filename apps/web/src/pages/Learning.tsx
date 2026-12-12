@@ -6,7 +6,7 @@ import {
   type Certification, type Course, type Enrollment, type MySkill, type Skill, type SkillMatrix,
 } from '@peopleos/shared';
 import { api, downloadFile, uploadFile } from '../lib/api';
-import { FilePicker, fileSize } from './Documents';
+import { FilePicker, fileSize, scanLabel } from './Documents';
 import { LearningAutomation } from './LearningAutomation';
 import { useAuth } from '../lib/auth';
 import { errText, useSubmit } from '../lib/forms';
@@ -174,7 +174,7 @@ function AttachmentButton({ c }: { c: Certification }) {
   const toast = useToast();
   if (!c.attachment) return null;
   const name = c.attachment.name;
-  return <Button size="sm" variant="ghost" icon={<Paperclip className="size-4" />} aria-label={`Download certificate file for ${c.name}`}
+  return <Button size="sm" variant="ghost" icon={<Paperclip className="size-4" />} aria-label={`Download certificate file for ${c.name}`} title={scanLabel(c.attachment.scanStatus)}
     onClick={() => downloadFile(`/api/learning/certifications/${c.id}/attachment`, name).catch((e) => toast('error', errText(e)))}>{fileSize(c.attachment.size)}</Button>;
 }
 
