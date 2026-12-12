@@ -498,16 +498,19 @@ export type RequisitionStatus = (typeof REQUISITION_STATUSES)[number];
 export const REQUISITION_STATUS_LABELS: Record<RequisitionStatus, string> = {
   DRAFT: 'Draft', PENDING_APPROVAL: 'Awaiting approval', OPEN: 'Open', ON_HOLD: 'On hold', CLOSED: 'Closed', REJECTED: 'Rejected',
 };
-export const requisitionSchema = z.object({
+const requisitionFields = {
   title: trimmed(160),
   departmentId: optionalId,
   branchId: optionalId,
   designationId: optionalId,
-  openings: z.number().int().min(1).max(500).default(1),
+  openings: z.number().int().min(1).max(500),
   employmentType: z.enum(EMPLOYMENT_TYPES),
-  description: z.string().trim().max(8000).default(''),
+  description: z.string().trim().max(8000),
+};
+export const requisitionSchema = z.object({
+  ...requisitionFields, openings: requisitionFields.openings.default(1), description: requisitionFields.description.default(''),
 });
-export const requisitionUpdateSchema = requisitionSchema.partial();
+export const requisitionUpdateSchema = z.object(requisitionFields).partial();
 export const REQUISITION_ACTIONS = ['submit', 'approve', 'reject', 'hold', 'reopen', 'close'] as const;
 export const requisitionActionSchema = z.object({ action: z.enum(REQUISITION_ACTIONS), note: optionalText(500) });
 
@@ -520,16 +523,17 @@ export const CANDIDATE_SOURCES = ['REFERRAL', 'CAREERS_SITE', 'JOB_BOARD', 'AGEN
 export const CANDIDATE_SOURCE_LABELS: Record<(typeof CANDIDATE_SOURCES)[number], string> = {
   REFERRAL: 'Employee referral', CAREERS_SITE: 'Careers site', JOB_BOARD: 'Job board', AGENCY: 'Agency', CAMPUS: 'Campus', OTHER: 'Other',
 };
-export const candidateSchema = z.object({
+const candidateFields = {
   fullName: trimmed(160),
   email: z.email().max(254),
   phone: optionalPhone,
-  source: z.enum(CANDIDATE_SOURCES).default('OTHER'),
+  source: z.enum(CANDIDATE_SOURCES),
   currentCompany: optionalText(160),
   experienceMonths: z.number().int().min(0).max(900).nullable().optional(),
   notes: optionalText(4000),
-});
-export const candidateUpdateSchema = candidateSchema.partial();
+};
+export const candidateSchema = z.object({ ...candidateFields, source: candidateFields.source.default('OTHER') });
+export const candidateUpdateSchema = z.object(candidateFields).partial();
 /** HIRED is reached only through the hire endpoint. */
 export const candidateStageSchema = z.object({
   stage: z.enum(['APPLIED', 'SCREENING', 'INTERVIEW', 'OFFER', 'REJECTED', 'WITHDRAWN']),
@@ -663,13 +667,14 @@ export const POLICY_CATEGORIES = ['LEAVE', 'ATTENDANCE', 'PAYROLL', 'CONDUCT', '
 export const POLICY_CATEGORY_LABELS: Record<(typeof POLICY_CATEGORIES)[number], string> = {
   LEAVE: 'Leave', ATTENDANCE: 'Attendance', PAYROLL: 'Payroll', CONDUCT: 'Code of conduct', IT_SECURITY: 'IT & security', BENEFITS: 'Benefits', TRAVEL: 'Travel & expenses', OTHER: 'Other',
 };
-export const policySchema = z.object({
+const policyFields = {
   title: trimmed(160),
   category: z.enum(POLICY_CATEGORIES),
-  requiresAck: z.boolean().default(false),
-  draftBody: z.string().max(60000).default(''),
-});
-export const policyUpdateSchema = policySchema.partial();
+  requiresAck: z.boolean(),
+  draftBody: z.string().max(60000),
+};
+export const policySchema = z.object({ ...policyFields, requiresAck: policyFields.requiresAck.default(false), draftBody: policyFields.draftBody.default('') });
+export const policyUpdateSchema = z.object(policyFields).partial();
 export const policyPublishSchema = z.object({ effectiveFrom: isoDate, changeNote: optionalText(500) });
 
 // ---------------- Phase 6: assistant ----------------
@@ -699,7 +704,7 @@ const optionalUrl = z.union([
   z.literal('').transform(() => null), z.null(),
 ]).optional();
 
-export const courseSchema = z.object({
+const courseFields = {
   title: trimmed(200),
   description: optionalText(4000),
   category: z.enum(COURSE_CATEGORIES),
@@ -707,10 +712,20 @@ export const courseSchema = z.object({
   provider: optionalText(160),
   url: optionalUrl,
   durationHours: z.union([z.number().positive('Must be more than 0').max(1000), z.null()]).optional(),
-  isMandatory: z.boolean().default(false),
+  isMandatory: z.boolean(),
   validityMonths: z.union([z.number().int().min(1).max(120), z.null()]).optional(),
+  /** Re-assign the course before a completion expires. Needs validityMonths. */
+  autoRecertify: z.boolean(),
+  recertLeadDays: z.number().int().min(0, '0 to 180 days').max(180, '0 to 180 days'),
+};
+export const courseSchema = z.object({
+  ...courseFields,
+  isMandatory: courseFields.isMandatory.default(false),
+  autoRecertify: courseFields.autoRecertify.default(false),
+  recertLeadDays: courseFields.recertLeadDays.default(30),
 });
-export const courseUpdateSchema = courseSchema.partial().extend({ status: z.enum(['ACTIVE', 'ARCHIVED']).optional() });
+/** No defaults here: a field left out of an update keeps its stored value. */
+export const courseUpdateSchema = z.object(courseFields).partial().extend({ status: z.enum(['ACTIVE', 'ARCHIVED']).optional() });
 export const assignCourseSchema = z.object({
   employeeIds: z.array(z.uuid()).min(1, 'Choose at least one employee').max(500),
   dueDate: optionalDate,
@@ -770,3 +785,17 @@ export const savedReportSchema = z.object({
   shared: z.boolean().default(false),
   definition: reportBuilderDefinitionSchema,
 });
+
+export const COURSE_RULE_SCOPES = ['NEW_JOINERS', 'EVERYONE'] as const;
+export const courseAssignmentRuleSchema = z.object({
+  courseId: z.uuid(),
+  appliesTo: z.enum(COURSE_RULE_SCOPES).default('NEW_JOINERS'),
+  /** New joiners: employees who join on or after this date. Defaults to today. */
+  effectiveFrom: optionalDate,
+  departmentId: optionalUuid,
+  branchId: optionalUuid,
+  designationId: optionalUuid,
+  employmentType: z.enum(EMPLOYMENT_TYPES).nullable().optional(),
+  dueDays: z.number().int().min(1, '1 to 365 days').max(365, '1 to 365 days').default(30),
+});
+export const courseRuleUpdateSchema = z.object({ isActive: z.boolean().optional(), dueDays: z.number().int().min(1).max(365).optional() });

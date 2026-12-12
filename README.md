@@ -31,7 +31,7 @@ exits, performance, learning, helpdesk, policies, reports and an optional policy
 | Recruitment | Job requisitions approved by someone other than the requester; candidate pipeline with human-recorded stage changes (rejection needs a reason); interviews with feedback from the assigned interviewer only; offers with maker-checker approval; hiring creates a probation employee (compensation is never copied from the offer) |
 | Onboarding & exits | Checklist templates with HR/IT/manager/employee tasks and due offsets; onboarding on hire; offboarding sets the notice period, and the exit completes only after every task is done and the exit date has passed; optional access revocation |
 | Performance | Review cycles; goals; self-review → manager review → employee acknowledgement, with the manager's assessment hidden until completed |
-| Learning | Course catalog (mandatory flags, recertification periods); self-enrollment and assignment by managers within their scope or by HR; completion recorded by the employee or a manager and confirmed by someone else; certifications verified by HR (never by their owner) with expiry tracking; skills catalog with self-assessed levels and a team skills matrix |
+| Learning | Course catalog (mandatory flags, recertification periods); self-enrollment and assignment by managers within their scope or by HR; completion recorded by the employee or a manager and confirmed by someone else; certifications verified by HR (never by their owner) with expiry tracking; skills catalog with self-assessed levels and a team skills matrix; automatic recertification (opt-in per course: re-assigned a set number of days before a completion expires, due on the expiry date) and assignment rules (by department, branch, designation or employment type, for new joiners or everyone), run by a daily job or "Run now", idempotent, never re-creating an assignment someone cancelled, with run history |
 | Documents | Per-employee document records (identity, education, contracts, tax proofs and more) and certificate files on certifications. PDF, PNG or JPEG only, checked by content not name; encrypted at rest (AES-256-GCM) with a SHA-256 checksum verified on every download; size-limited; downloads are audited and served as attachments with `no-store`. Employees see and upload their own; viewing others needs `employee.sensitive.read` within scope; archiving needs a reason and `employee.sensitive.update`; documents are never deleted (database guard) |
 | Helpdesk | HR tickets with priority-based resolution targets, assignment to helpdesk staff, internal notes hidden from the requester |
 | Announcements & policies | Company or department announcements (in-app only); versioned policy library with per-version acknowledgement; published versions are append-only |
@@ -84,6 +84,7 @@ Demo users (only after seeding): `superadmin@`, `admin@`, `hr.admin@`, `hr.exec@
 | `npm test` | API integration tests (needs `peopleos_test`; override with `TEST_DATABASE_URL`). The test setup **drops and recreates the schema**, and refuses to run unless the database name ends in `_test` |
 | `npm run build` | Production builds (API bundle via tsup, web via Vite) |
 | `npm run db:migrate` / `npm run db:rollback` | Apply all pending migrations / roll back the latest one (production rollback requires `CONFIRM_ROLLBACK=yes`) |
+| `npm run job:learning-automation` | Daily learning job for every active company: recertification re-assignments and assignment rules. Safe to run more than once; prints counts only |
 
 ## Environment variables (API)
 
@@ -115,6 +116,7 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 - Terminate TLS at the proxy; set `TRUST_PROXY=true` there.
 - Run `npm run db:migrate` (or `node apps/api/dist/db/migrate.js up`) as a release step **after a verified backup**.
 - Health check: `GET /api/health` returns 503 when the database is unreachable.
+- Schedule the learning job once a day, e.g. cron `15 6 * * * cd /srv/peopleos && npm run job:learning-automation` (or `node apps/api/dist/jobs/learning-automation.js`). It exits non-zero if any company failed.
 
 ## Repository layout
 

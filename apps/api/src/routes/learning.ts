@@ -72,6 +72,7 @@ export async function learningRoutes(app: FastifyInstance) {
       return {
         id: c.id, title: c.title, description: c.description, category: c.category, delivery: c.delivery, provider: c.provider, url: c.url,
         durationHours: c.duration_hours === null ? null : Number(c.duration_hours), isMandatory: c.is_mandatory, validityMonths: c.validity_months,
+        autoRecertify: c.auto_recertify, recertLeadDays: c.recert_lead_days,
         status: c.status, activeEnrollments: manage ? c.active : 0, completions: manage ? c.done : 0,
         myEnrollment: e ? { id: e.id, status: e.status, dueDate: e.due_date, completedAt: iso(e.completed_at) } : null,
       };
@@ -81,10 +82,11 @@ export async function learningRoutes(app: FastifyInstance) {
   app.post('/api/learning/courses', async (req, reply) => {
     const auth = requirePermission(req, 'learning.manage');
     const b = parse(courseSchema, req.body);
+    if (b.autoRecertify && !b.validityMonths) throw badRequest('Set how long a completion stays valid to recertify automatically.', { validityMonths: 'Required for recertification' });
     const row = await db.insertInto('courses').values({
       company_id: auth.companyId, title: b.title, description: b.description ?? null, category: b.category, delivery: b.delivery,
       provider: b.provider ?? null, url: b.url ?? null, duration_hours: b.durationHours ?? null, is_mandatory: b.isMandatory,
-      validity_months: b.validityMonths ?? null, created_by: auth.user.id,
+      validity_months: b.validityMonths ?? null, auto_recertify: b.autoRecertify, recert_lead_days: b.recertLeadDays, created_by: auth.user.id,
     }).returning('id').executeTakeFirstOrThrow();
     await writeAudit(db, req, { action: 'course.created', entityType: 'course', entityId: row.id });
     return reply.code(201).send({ id: row.id });
@@ -94,11 +96,16 @@ export async function learningRoutes(app: FastifyInstance) {
     const auth = requirePermission(req, 'learning.manage');
     const { id } = parse(idParam, req.params);
     const b = parse(courseUpdateSchema, req.body);
-    const c = await db.selectFrom('courses').select('id').where('id', '=', id).where('company_id', '=', auth.companyId).executeTakeFirst();
+    const c = await db.selectFrom('courses').select(['id', 'validity_months', 'auto_recertify']).where('id', '=', id).where('company_id', '=', auth.companyId).executeTakeFirst();
     if (!c) throw notFound();
+    const validity = b.validityMonths !== undefined ? b.validityMonths : c.validity_months;
+    if ((b.autoRecertify ?? c.auto_recertify) && !validity) {
+      throw badRequest('Set how long a completion stays valid to recertify automatically.', { validityMonths: 'Required for recertification' });
+    }
     await db.updateTable('courses').set({
       title: b.title, description: b.description, category: b.category, delivery: b.delivery, provider: b.provider, url: b.url,
       duration_hours: b.durationHours, is_mandatory: b.isMandatory, validity_months: b.validityMonths, status: b.status,
+      auto_recertify: b.autoRecertify, recert_lead_days: b.recertLeadDays,
     }).where('id', '=', id).execute();
     await writeAudit(db, req, { action: b.status === 'ARCHIVED' ? 'course.archived' : 'course.updated', entityType: 'course', entityId: id, changedFields: Object.keys(b) });
     return { ok: true };
@@ -165,7 +172,7 @@ export async function learningRoutes(app: FastifyInstance) {
     }), req.query);
     let base = db.selectFrom('course_enrollments as x').innerJoin('courses as c', 'c.id', 'x.course_id').innerJoin('employees as e', 'e.id', 'x.employee_id')
       .leftJoin('users as ua', 'ua.id', 'x.assigned_by').leftJoin('users as uc', 'uc.id', 'x.confirmed_by')
-      .select(['x.id', 'x.course_id', 'x.employee_id', 'x.source', 'x.due_date', 'x.status', 'x.started_at', 'x.completed_at', 'x.completion_note',
+      .select(['x.id', 'x.course_id', 'x.employee_id', 'x.source', 'x.auto_reason', 'x.due_date', 'x.status', 'x.started_at', 'x.completed_at', 'x.completion_note',
         'x.completed_by', 'x.confirmed_at', 'c.title', 'c.category', 'c.is_mandatory', 'c.url', 'c.validity_months', 'e.first_name', 'e.last_name',
         'e.employee_code', 'ua.full_name as assigned_by_name', 'uc.full_name as confirmed_by_name',
         sql<boolean>`x.status IN ('ASSIGNED','IN_PROGRESS') AND x.due_date < current_date`.as('overdue'),
@@ -194,7 +201,7 @@ export async function learningRoutes(app: FastifyInstance) {
       const own = r.employee_id === auth.employeeId;
       return {
         id: r.id, courseId: r.course_id, courseTitle: r.title, category: r.category, isMandatory: r.is_mandatory, url: r.url,
-        employeeId: r.employee_id, employeeName: name(r.first_name, r.last_name), employeeCode: r.employee_code, source: r.source,
+        employeeId: r.employee_id, employeeName: name(r.first_name, r.last_name), employeeCode: r.employee_code, source: r.source, autoReason: r.auto_reason,
         assignedByName: r.assigned_by_name, dueDate: r.due_date, status: r.status, startedAt: iso(r.started_at), completedAt: iso(r.completed_at),
         completionNote: r.completion_note, confirmedByName: r.confirmed_by_name, confirmedAt: iso(r.confirmed_at), validUntil: r.valid_until,
         overdue: !!r.overdue,

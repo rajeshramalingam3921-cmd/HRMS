@@ -26,6 +26,7 @@ import { serviceRoutes } from './routes/service.js';
 import { reportBuilderRoutes } from './routes/reportBuilder.js';
 import { reportRoutes } from './routes/reports.js';
 import { learningRoutes } from './routes/learning.js';
+import { learningAutomationRoutes } from './routes/learningAutomation.js';
 import { taxRoutes } from './routes/tax.js';
 import { settlementRoutes } from './routes/settlements.js';
 import { documentRoutes } from './routes/documents.js';
@@ -127,6 +128,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: As
   await app.register(performanceRoutes);
   await app.register(serviceRoutes);
   await app.register(learningRoutes);
+  await app.register(learningAutomationRoutes);
   await app.register(taxRoutes);
   await app.register(settlementRoutes);
   await app.register(documentRoutes);

@@ -7,6 +7,7 @@ import {
 } from '@peopleos/shared';
 import { api, downloadFile, uploadFile } from '../lib/api';
 import { FilePicker, fileSize } from './Documents';
+import { LearningAutomation } from './LearningAutomation';
 import { useAuth } from '../lib/auth';
 import { errText, useSubmit } from '../lib/forms';
 import { formatDate } from '../lib/format';
@@ -92,7 +93,7 @@ function MyLearning() {
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div className="min-w-0">
                     <p className="font-medium">{e.courseTitle} {e.isMandatory && <Badge tone="warning">Mandatory</Badge>}</p>
-                    <p className="text-xs text-muted">{catLabel(e.category)} · {e.source === 'SELF' ? 'Self-enrolled' : `Assigned${e.assignedByName ? ` by ${e.assignedByName}` : ''}`}{e.dueDate ? ` · due ${formatDate(e.dueDate)}` : ''}</p>
+                    <p className="text-xs text-muted">{catLabel(e.category)} · {assignedLabel(e)}{e.dueDate ? ` · due ${formatDate(e.dueDate)}` : ''}</p>
                     {e.url && <a href={e.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-xs font-medium underline underline-offset-2">Open course<ExternalLink className="size-3" aria-hidden /></a>}
                   </div>
                   <div className="flex items-center gap-3"><StatusBadge e={e} /><EnrollmentActions e={e} /></div>
@@ -389,7 +390,7 @@ function TeamLearning() {
               ) : data.map((e) => (
                 <tr key={e.id}>
                   <Td><span className="font-medium">{e.employeeName}</span><span className="block text-xs text-muted">{e.employeeCode}</span></Td>
-                  <Td>{e.courseTitle}{e.isMandatory && <span className="ml-2"><Badge tone="warning">Mandatory</Badge></span>}<span className="block text-xs text-muted">{e.source === 'SELF' ? 'Self-enrolled' : `Assigned${e.assignedByName ? ` by ${e.assignedByName}` : ''}`}</span></Td>
+                  <Td>{e.courseTitle}{e.isMandatory && <span className="ml-2"><Badge tone="warning">Mandatory</Badge></span>}<span className="block text-xs text-muted">{assignedLabel(e)}</span></Td>
                   <Td>{e.dueDate ? formatDate(e.dueDate) : '—'}</Td>
                   <Td><StatusBadge e={e} />{e.completionNote && <span className="block max-w-56 truncate text-xs text-muted" title={e.completionNote}>{e.completionNote}</span>}</Td>
                   <Td className="text-right"><EnrollmentActions e={e} team /></Td>
@@ -407,7 +408,11 @@ function TeamLearning() {
 }
 
 // ---------------------------------------------------------------- Catalog (HR)
-const emptyCourse = { title: '', description: '', category: 'OTHER', delivery: 'ONLINE', provider: '', url: '', durationHours: '', isMandatory: false, validityMonths: '' };
+const emptyCourse = { title: '', description: '', category: 'OTHER', delivery: 'ONLINE', provider: '', url: '', durationHours: '', isMandatory: false, validityMonths: '', autoRecertify: false, recertLeadDays: '30' };
+
+const assignedLabel = (e: Pick<Enrollment, 'source' | 'autoReason' | 'assignedByName'>) =>
+  e.source === 'SELF' ? 'Self-enrolled' : e.autoReason === 'RECERTIFICATION' ? 'Recertification (automatic)'
+    : e.autoReason === 'RULE' ? 'Assigned by rule' : `Assigned${e.assignedByName ? ` by ${e.assignedByName}` : ''}`;
 
 function CourseDialog({ course, onClose }: { course?: Course; onClose: () => void }) {
   const toast = useToast();
@@ -415,8 +420,10 @@ function CourseDialog({ course, onClose }: { course?: Course; onClose: () => voi
   const [v, setV] = useState(course ? {
     title: course.title, description: course.description ?? '', category: course.category, delivery: course.delivery, provider: course.provider ?? '', url: course.url ?? '',
     durationHours: course.durationHours?.toString() ?? '', isMandatory: course.isMandatory, validityMonths: course.validityMonths?.toString() ?? '',
+    autoRecertify: course.autoRecertify, recertLeadDays: String(course.recertLeadDays),
   } : emptyCourse);
-  const body = () => ({ ...v, durationHours: v.durationHours ? Number(v.durationHours) : null, validityMonths: v.validityMonths ? Number(v.validityMonths) : null });
+  const body = () => ({ ...v, durationHours: v.durationHours ? Number(v.durationHours) : null, validityMonths: v.validityMonths ? Number(v.validityMonths) : null,
+    autoRecertify: v.autoRecertify && !!v.validityMonths, recertLeadDays: Number(v.recertLeadDays || 0) });
   const m = useSubmit(() => api(course ? `/api/learning/courses/${course.id}` : '/api/learning/courses', { method: course ? 'PATCH' : 'POST', body: body() }), () => {
     toast('success', course ? 'Course updated' : 'Course added to the catalog'); invalidate(); onClose();
   });
@@ -434,6 +441,14 @@ function CourseDialog({ course, onClose }: { course?: Course; onClose: () => voi
         <Field label="Valid for (months)" error={m.errors.validityMonths} hint="For courses that must be repeated">{(p) => <Input {...p} type="number" min="1" max="120" value={v.validityMonths} onChange={(e) => setV({ ...v, validityMonths: e.target.value })} />}</Field>
         <Field label="Description" error={m.errors.description} className="sm:col-span-2">{(p) => <Textarea {...p} rows={4} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />}</Field>
         <div className="sm:col-span-2"><Checkbox label="Mandatory course" checked={v.isMandatory} onChange={(e) => setV({ ...v, isMandatory: e.target.checked })} /></div>
+        {v.validityMonths && (
+          <fieldset className="grid gap-3 rounded-[var(--radius-control)] border border-line p-3 sm:col-span-2 sm:grid-cols-[1fr_12rem] sm:items-end">
+            <legend className="px-1 text-sm font-medium">Recertification</legend>
+            <div><Checkbox label="Re-assign automatically before a completion expires" checked={v.autoRecertify} onChange={(e) => setV({ ...v, autoRecertify: e.target.checked })} />
+              <p className="mt-1 text-xs text-muted">The daily learning job assigns the course again, due on the expiry date. Cancelled re-assignments are not re-created.</p></div>
+            {v.autoRecertify && <Field label="Days before expiry" error={m.errors.recertLeadDays}>{(p) => <Input {...p} type="number" min="0" max="180" value={v.recertLeadDays} onChange={(e) => setV({ ...v, recertLeadDays: e.target.value })} />}</Field>}
+          </fieldset>
+        )}
       </form>
     </Dialog>
   );
@@ -465,7 +480,7 @@ function Catalog() {
                 <tr><td colSpan={6}><EmptyState icon={BookOpenCheck} title="No courses yet" description="Add the first course to the catalog." /></td></tr>
               ) : courses.data.map((c) => (
                 <tr key={c.id}>
-                  <Td><span className="font-medium">{c.title}</span>{c.isMandatory && <span className="ml-2"><Badge tone="warning">Mandatory</Badge></span>}<span className="block text-xs text-muted">{delLabel(c.delivery)}{c.durationHours ? ` · ${c.durationHours} h` : ''}{c.validityMonths ? ` · repeat every ${c.validityMonths} months` : ''}</span></Td>
+                  <Td><span className="font-medium">{c.title}</span>{c.isMandatory && <span className="ml-2"><Badge tone="warning">Mandatory</Badge></span>}<span className="block text-xs text-muted">{delLabel(c.delivery)}{c.durationHours ? ` · ${c.durationHours} h` : ''}{c.validityMonths ? ` · repeat every ${c.validityMonths} months${c.autoRecertify ? ', re-assigned automatically' : ''}` : ''}</span></Td>
                   <Td>{catLabel(c.category)}</Td>
                   <Td className="text-right tabular-nums">{c.activeEnrollments}</Td>
                   <Td className="text-right tabular-nums">{c.completions}</Td>
@@ -505,13 +520,13 @@ function Catalog() {
   );
 }
 
-type LearnTab = 'mine' | 'certifications' | 'skills' | 'team' | 'verify' | 'catalog';
+type LearnTab = 'mine' | 'certifications' | 'skills' | 'team' | 'verify' | 'catalog' | 'automation';
 export function LearningPage() {
   const { can } = useAuth();
   const tabs: TabDef<LearnTab>[] = [
     ...(can('learning.self') ? [{ id: 'mine' as const, label: 'My learning' }, { id: 'certifications' as const, label: 'Certifications' }, { id: 'skills' as const, label: 'Skills' }] : []),
     ...(can('learning.read') || can('learning.manage') ? [{ id: 'team' as const, label: 'Team' }] : []),
-    ...(can('learning.manage') ? [{ id: 'verify' as const, label: 'Verify' }, { id: 'catalog' as const, label: 'Catalog' }] : []),
+    ...(can('learning.manage') ? [{ id: 'verify' as const, label: 'Verify' }, { id: 'catalog' as const, label: 'Catalog' }, { id: 'automation' as const, label: 'Automation' }] : []),
   ];
   const [tab, setTab] = useUrlTab(tabs, tabs[0]?.id ?? 'mine');
   return (
@@ -526,6 +541,7 @@ export function LearningPage() {
         {tab === 'team' && <TeamLearning />}
         {tab === 'verify' && <Certifications view="review" />}
         {tab === 'catalog' && <Catalog />}
+        {tab === 'automation' && <LearningAutomation />}
       </TabPanel>
     </>
   );

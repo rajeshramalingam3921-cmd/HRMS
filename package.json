@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.1.0",
-  "description": "NUVYENTRA PeopleOS — Enterprise HRMS & AI Workforce Platform",
+  "description": "NUVYENTRA PeopleOS \u2014 Enterprise HRMS & AI Workforce Platform",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "job:learning-automation": "npm run job:learning-automation -w @peopleos/api"
   },
   "engines": {
     "node": ">=20"

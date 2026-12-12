@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts up",
     "db:rollback": "tsx --env-file-if-exists=.env src/db/migrate.ts down",
-    "db:seed-demo": "tsx --env-file-if-exists=.env src/db/seed-demo.ts"
+    "db:seed-demo": "tsx --env-file-if-exists=.env src/db/seed-demo.ts",
+    "job:learning-automation": "tsx --env-file-if-exists=.env src/jobs/learning-automation.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

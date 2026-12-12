@@ -594,6 +594,7 @@ export interface CoursesTable {
   id: Generated<string>; company_id: string; title: string; description: string | null; category: string; delivery: string;
   provider: string | null; url: string | null; duration_hours: ColumnType<string | null, string | number | null | undefined, string | number | null>;
   is_mandatory: Generated<boolean>; validity_months: number | null; status: Generated<'ACTIVE' | 'ARCHIVED'>;
+  auto_recertify: Generated<boolean>; recert_lead_days: Generated<number>;
   created_by: string | null; created_at: TS; updated_at: TS;
 }
 export interface CourseEnrollmentsTable {
@@ -602,6 +603,16 @@ export interface CourseEnrollmentsTable {
   started_at: Date | null; completed_at: Date | null; completion_note: string | null; completed_by: string | null;
   confirmed_by: string | null; confirmed_at: Date | null; cancelled_by: string | null; cancel_note: string | null;
   created_at: TS; updated_at: TS;
+  auto_reason: Generated<'RECERTIFICATION' | 'RULE' | null>; rule_id: Generated<string | null>;
+}
+export interface CourseAssignmentRulesTable {
+  id: Generated<string>; company_id: string; course_id: string; applies_to: 'NEW_JOINERS' | 'EVERYONE'; effective_from: DateCol;
+  department_id: string | null; branch_id: string | null; designation_id: string | null; employment_type: EmploymentType | null;
+  due_days: number; is_active: Generated<boolean>; created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface LearningAutomationRunsTable {
+  id: Generated<string>; company_id: string; run_date: DateCol; trigger: 'SCHEDULED' | 'MANUAL'; run_by: string | null;
+  recertifications: number; rule_assignments: number; created_at: TS;
 }
 export interface CertificationsTable {
   id: Generated<string>; company_id: string; employee_id: string; name: string; issuer: string; credential_id: string | null;
@@ -676,6 +687,8 @@ export interface Database {
   leave_ledger: LeaveLedgerTable;
   leave_approvals: LeaveApprovalsTable;
   report_definitions: ReportDefinitionsTable;
+  course_assignment_rules: CourseAssignmentRulesTable;
+  learning_automation_runs: LearningAutomationRunsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;

@@ -781,6 +781,8 @@ export interface Course {
   durationHours: number | null;
   isMandatory: boolean;
   validityMonths: number | null;
+  autoRecertify: boolean;
+  recertLeadDays: number;
   status: 'ACTIVE' | 'ARCHIVED';
   activeEnrollments: number;
   completions: number;
@@ -799,6 +801,8 @@ export interface Enrollment {
   employeeName: string;
   employeeCode: string;
   source: 'ASSIGNED' | 'SELF';
+  /** Set when the system created the enrollment. */
+  autoReason: 'RECERTIFICATION' | 'RULE' | null;
   assignedByName: string | null;
   dueDate: string | null;
   status: 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
@@ -1020,4 +1024,24 @@ export interface SavedReport {
   createdBy: string | null;
   mine: boolean;
   updatedAt: string;
+}
+
+export interface CourseAssignmentRule {
+  id: string;
+  course: { id: string; title: string; status: 'ACTIVE' | 'ARCHIVED' };
+  appliesTo: 'NEW_JOINERS' | 'EVERYONE';
+  effectiveFrom: string;
+  department: string | null;
+  branch: string | null;
+  designation: string | null;
+  employmentType: EmploymentType | null;
+  dueDays: number;
+  isActive: boolean;
+  assignedSoFar: number;
+  createdBy: string | null;
+}
+export interface LearningAutomationOverview {
+  rules: CourseAssignmentRule[];
+  recertifyingCourses: { id: string; title: string; validityMonths: number; recertLeadDays: number; dueSoon: number }[];
+  runs: { id: string; runDate: string; trigger: 'SCHEDULED' | 'MANUAL'; runBy: string | null; recertifications: number; ruleAssignments: number; createdAt: string }[];
 }
