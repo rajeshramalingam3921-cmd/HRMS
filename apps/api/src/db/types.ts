@@ -582,6 +582,20 @@ export interface EmployeeSkillsTable {
   company_id: string; employee_id: string; skill_id: string; level: number; updated_at: Generated<Date>;
 }
 
+// ---------------- Income tax (TDS) worksheet ----------------
+export interface IncomeTaxRuleSetsTable {
+  id: Generated<string>; company_id: string; financial_year: string; regime: 'OLD' | 'NEW'; is_default: Generated<boolean>;
+  params: Json<Record<string, unknown>>; source_reference: string | null; verification_status: Generated<'UNVERIFIED' | 'VERIFIED'>;
+  verified_by: string | null; verified_at: Date | null; notes: string | null; created_by: string | null; created_at: TS; updated_at: TS;
+}
+export interface TaxDeclarationsTable {
+  id: Generated<string>; company_id: string; employee_id: string; financial_year: string; regime: 'OLD' | 'NEW';
+  deductions: Json<{ section: string; description: string | null; amount: number }[]>; other_income_paise: Generated<number>;
+  previous_employer_income_paise: Generated<number>; previous_employer_tds_paise: Generated<number>;
+  status: Generated<'SUBMITTED' | 'VERIFIED' | 'REJECTED'>; submitted_by: string | null; submitted_at: TS;
+  reviewed_by: string | null; reviewed_at: Date | null; review_note: string | null; created_at: TS; updated_at: TS;
+}
+
 export interface Database {
   companies: CompaniesTable;
   branches: BranchesTable;
@@ -636,6 +650,8 @@ export interface Database {
   certifications: CertificationsTable;
   skills: SkillsTable;
   employee_skills: EmployeeSkillsTable;
+  income_tax_rule_sets: IncomeTaxRuleSetsTable;
+  tax_declarations: TaxDeclarationsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

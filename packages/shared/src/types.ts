@@ -821,3 +821,81 @@ export interface SkillMatrix {
   skills: { id: string; name: string }[];
   employees: { id: string; name: string; code: string; levels: Record<string, number> }[];
 }
+
+// ---------------- Income tax (TDS) worksheet ----------------
+export interface TaxRuleParams {
+  slabs: { upTo: number | null; rate: number }[];
+  standardDeduction: number;
+  rebate: { incomeLimit: number; maxRebate: number; marginalRelief: boolean } | null;
+  cess: number;
+  deductionCaps: { section: string; cap: number | null }[];
+  manualAbove: number | null;
+  roundTo: 'RUPEE' | 'PAISE';
+}
+export interface TaxRuleSet {
+  id: string;
+  financialYear: string;
+  regime: 'OLD' | 'NEW';
+  isDefault: boolean;
+  params: TaxRuleParams;
+  sourceReference: string | null;
+  verificationStatus: 'UNVERIFIED' | 'VERIFIED';
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  notes: string | null;
+  createdBy: string | null;
+  createdById: string | null;
+}
+export interface TaxDeclaration {
+  id: string;
+  employee: { id: string; fullName: string; employeeCode: string };
+  financialYear: string;
+  regime: 'OLD' | 'NEW';
+  deductions: { section: string; description: string | null; amount: number }[];
+  otherIncome: number;
+  previousEmployerIncome: number;
+  previousEmployerTds: number;
+  status: 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+  submittedAt: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+export interface TaxWorksheetLine { label: string; amount: number; note?: string }
+export interface TaxWorksheet {
+  employee: { id: string; fullName: string; employeeCode: string };
+  financialYear: string;
+  period: string;
+  regime: 'OLD' | 'NEW';
+  regimeSource: 'DECLARATION' | 'DEFAULT';
+  ruleSet: { id: string; verified: boolean; sourceReference: string | null } | null;
+  declarationStatus: 'NONE' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+  /** Income build-up: actual pay to date, projection, other income. */
+  income: TaxWorksheetLine[];
+  grossIncome: number;
+  deductions: TaxWorksheetLine[];
+  taxableIncome: number;
+  slabs: { from: number; upTo: number | null; rate: number; tax: number }[];
+  taxBeforeRebate: number;
+  rebate: number;
+  cess: number;
+  annualTax: number;
+  tdsToDate: number;
+  remainingMonths: number;
+  suggestedMonthlyTds: number;
+  /** When set, no suggestion is made and TDS must be worked out by a person. */
+  blockedReason: string | null;
+  warnings: string[];
+}
+export interface TdsSuggestion {
+  employee: { id: string; fullName: string; employeeCode: string };
+  regime: 'OLD' | 'NEW' | null;
+  declarationStatus: 'NONE' | 'SUBMITTED' | 'VERIFIED' | 'REJECTED';
+  annualTax: number | null;
+  tdsToDate: number | null;
+  suggestedMonthlyTds: number | null;
+  currentTdsAdjustment: number;
+  ruleVerified: boolean | null;
+  blockedReason: string | null;
+  warningCount: number;
+}

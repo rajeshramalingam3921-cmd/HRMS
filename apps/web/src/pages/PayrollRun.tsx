@@ -14,6 +14,7 @@ import { Field, Input, Select, Textarea } from '../components/ui/Form';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Table, Td, Th } from '../components/ui/Table';
 import { useToast } from '../components/ui/Toast';
+import { TdsSuggestionsDialog } from './IncomeTax';
 import { periodLabel, RunStatus } from './Payroll';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
@@ -114,6 +115,7 @@ export function PayrollRunPage() {
   const { data, isPending, error } = useQuery({ queryKey: ['payroll-run', id], queryFn: () => api<PayrollRunDetail>(`/api/payroll/runs/${id}`) });
   const [viewing, setViewing] = useState<PayrollRunEmployee | null>(null);
   const [adding, setAdding] = useState(false);
+  const [tds, setTds] = useState(false);
   const [confirm, setConfirm] = useState<null | 'approve' | 'lock' | 'cancel'>(null);
   const [reopening, setReopening] = useState(false);
   const [reason, setReason] = useState('');
@@ -220,8 +222,8 @@ export function PayrollRunPage() {
         </Card>
         <div className="space-y-4">
           <Card>
-            <CardHeader title="Adjustments" description="One-time earnings and deductions" actions={canRun && editable && <Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add</Button>} />
-            {adjustments.length === 0 ? <p className="p-4 text-sm text-muted">None. Use adjustments for TDS, bonuses, arrears or recoveries.</p> : (
+            <CardHeader title="Adjustments" description="One-time earnings and deductions" actions={canRun && editable && <div className="flex gap-1"><Button size="sm" variant="ghost" icon={<Calculator className="size-4" />} onClick={() => setTds(true)}>TDS</Button><Button size="sm" icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>Add</Button></div>} />
+            {adjustments.length === 0 ? <p className="p-4 text-sm text-muted">None. Use adjustments for bonuses, arrears or recoveries; TDS can come from the worksheet.</p> : (
               <ul className="divide-y divide-line">
                 {adjustments.map((a) => (
                   <li key={a.id} className="flex items-start gap-2 px-4 py-2.5 text-sm">
@@ -250,6 +252,7 @@ export function PayrollRunPage() {
 
       {viewing && <LinesDialog runId={id} row={viewing} onClose={() => setViewing(null)} />}
       {adding && <AdjustmentDialog runId={id} onClose={() => setAdding(false)} />}
+      {tds && <TdsSuggestionsDialog runId={id} period={run.period} onClose={() => setTds(false)} />}
       <ConfirmDialog open={confirm === 'approve'} onCancel={() => setConfirm(null)} onConfirm={() => action.mutate({ path: 'approve' })} loading={action.isPending}
         title={`Approve payroll for ${periodLabel(run.period)}?`} confirmLabel="Approve"
         message={<>Net pay of {formatPaise(run.net)} for {run.employeeCount} employees. After approval the calculation cannot change unless the run is reopened (which is audited).</>} />

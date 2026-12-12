@@ -3,9 +3,8 @@
  *
  * Statutory parameters (PF, ESI, PT) are never hard-coded here: they come from the company's
  * statutory rule table, each with a jurisdiction, effective period, source reference and
- * verification status. Income-tax (TDS) is not computed; it is entered per employee per run as
- * a deduction adjustment, because the correct figure depends on regime choice, declarations and
- * projections that must be confirmed by a qualified person.
+ * verification status. Income tax (TDS) is a deduction adjustment on the run: entered by hand, or
+ * added from the TDS worksheet (lib/incomeTax.ts) after a person reviews its suggestion.
  */
 
 export type RoundTo = 'RUPEE' | 'PAISE';

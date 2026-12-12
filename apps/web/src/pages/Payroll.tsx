@@ -17,6 +17,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { SkeletonRows, Table, Td, Th } from '../components/ui/Table';
 import { TabPanel, Tabs, useUrlTab, type TabDef } from '../components/ui/Tabs';
 import { useToast } from '../components/ui/Toast';
+import { IncomeTaxAdmin } from './IncomeTax';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 export const periodLabel = (p: string) => new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${p}-01T00:00:00Z`));
@@ -282,7 +283,7 @@ function Rules() {
   return (
     <div className="space-y-4">
       <Alert tone="info" title="Statutory rates are your data, not built in">
-        PeopleOS does not ship PF, ESI or professional-tax rates. Enter them from official notifications for each jurisdiction and period, and have a second person verify them. Income tax (TDS) is entered per employee in each run.
+        PeopleOS does not ship PF, ESI or professional-tax rates. Enter them from official notifications for each jurisdiction and period, and have a second person verify them. Income tax has its own rule sets under the Income tax tab.
       </Alert>
       {unverified > 0 && <Alert title={`${unverified} rule(s) not verified`}>Payroll for a real company cannot be approved while it uses unverified rules.</Alert>}
       <Card>
@@ -315,13 +316,14 @@ function Rules() {
   );
 }
 
-type PayTab = 'runs' | 'components' | 'rules';
+type PayTab = 'runs' | 'components' | 'rules' | 'tax';
 export function PayrollPage() {
   const { can } = useAuth();
   const tabs: TabDef<PayTab>[] = [
     ...(can('payroll.read') ? [{ id: 'runs' as const, label: 'Runs' }] : []),
     { id: 'components', label: 'Salary components' },
     { id: 'rules', label: 'Statutory rules' },
+    { id: 'tax', label: 'Income tax' },
   ];
   const [tab, setTab] = useUrlTab(tabs, tabs[0]!.id);
   return (
@@ -332,6 +334,7 @@ export function PayrollPage() {
         {tab === 'runs' && <Runs />}
         {tab === 'components' && <Components />}
         {tab === 'rules' && <Rules />}
+        {tab === 'tax' && <IncomeTaxAdmin />}
       </TabPanel>
     </>
   );

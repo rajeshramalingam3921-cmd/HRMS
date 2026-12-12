@@ -244,6 +244,21 @@ export async function seedDemoModules(db: DB, encrypt: (plain: string) => string
     if (me) await db.insertInto('employee_skills').values([{ company_id: cid, employee_id: me.id, skill_id: skills[0]!.id, level: 3 }, { company_id: cid, employee_id: me.id, skill_id: skills[1]!.id, level: 2 }]).execute();
     done.push('learning catalog, assignments, a certification and skills');
   }
+  // ---- Income tax: one UNVERIFIED illustrative rule set for the current financial year (demo company only)
+  const fyStart = Number(today.slice(5, 7)) >= 4 ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
+  const fy = `${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')}`;
+  if (!(await db.selectFrom('income_tax_rule_sets').select('id').where('company_id', '=', cid).where('financial_year', '=', fy).executeTakeFirst())) {
+    await db.insertInto('income_tax_rule_sets').values({
+      company_id: cid, financial_year: fy, regime: 'NEW', is_default: true,
+      notes: 'ILLUSTRATIVE SAMPLE FIGURES FOR THE DEMO COMPANY ONLY. Not the real slabs or rates for any year. NOT verified.',
+      params: JSON.stringify({
+        slabs: [{ upTo: 40_000_000, rate: 0 }, { upTo: 80_000_000, rate: 500 }, { upTo: 120_000_000, rate: 1000 }, { upTo: 160_000_000, rate: 1500 }, { upTo: null, rate: 2000 }],
+        standardDeduction: 5_000_000, rebate: { incomeLimit: 70_000_000, maxRebate: 2_000_000, marginalRelief: true }, cess: 400,
+        deductionCaps: [], manualAbove: 500_000_000, roundTo: 'RUPEE',
+      }),
+    }).execute();
+    done.push(`an unverified sample income-tax rule set for ${fy}`);
+  }
   return done;
 }
 

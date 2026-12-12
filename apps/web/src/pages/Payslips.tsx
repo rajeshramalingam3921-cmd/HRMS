@@ -9,13 +9,27 @@ import { Card } from '../components/ui/Card';
 import { Alert, EmptyState, Skeleton } from '../components/ui/Feedback';
 import { PageHeader } from '../components/ui/PageHeader';
 import { SkeletonRows, Table, Td, Th } from '../components/ui/Table';
+import { TabPanel, Tabs, useUrlTab, type TabDef } from '../components/ui/Tabs';
 import { periodLabel } from './Payroll';
+import { MyIncomeTax } from './IncomeTax';
 
+type SlipTab = 'payslips' | 'tax';
+const SLIP_TABS: TabDef<SlipTab>[] = [{ id: 'payslips', label: 'Payslips' }, { id: 'tax', label: 'Income tax' }];
 export function PayslipsPage() {
-  const { data, isPending, error } = useQuery({ queryKey: ['payslips'], queryFn: () => api<PayslipListItem[]>('/api/payslips') });
+  const [tab, setTab] = useUrlTab(SLIP_TABS, 'payslips');
   return (
     <>
       <PageHeader title="My payslips" description="Published once payroll for the month is locked" crumbs={[{ label: 'Home', to: '/' }, { label: 'Payslips' }]} />
+      <Tabs tabs={SLIP_TABS} active={tab} onChange={setTab} label="Pay sections" />
+      <TabPanel id={tab}>{tab === 'payslips' ? <PayslipList /> : <MyIncomeTax />}</TabPanel>
+    </>
+  );
+}
+
+function PayslipList() {
+  const { data, isPending, error } = useQuery({ queryKey: ['payslips'], queryFn: () => api<PayslipListItem[]>('/api/payslips') });
+  return (
+    <>
       <Card>
         {error ? <div className="p-4"><Alert>{(error as Error).message}</Alert></div> : (
           <Table caption="Payslips">

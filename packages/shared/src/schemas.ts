@@ -375,6 +375,54 @@ export const payrollAdjustmentSchema = z.object({
 });
 export const reopenSchema = z.object({ reason: trimmed(300) });
 
+// ---------------- Income tax (TDS) worksheet ----------------
+export const TAX_REGIMES = ['OLD', 'NEW'] as const;
+export type TaxRegime = (typeof TAX_REGIMES)[number];
+export const TAX_REGIME_LABELS: Record<TaxRegime, string> = { OLD: 'Old regime', NEW: 'New regime' };
+export const financialYearSchema = z.string().regex(/^\d{4}-\d{2}$/, 'Use a financial year like 2026-27').refine((v) => {
+  const a = Number(v.slice(0, 4));
+  return (a + 1) % 100 === Number(v.slice(5));
+}, 'The second year must follow the first, e.g. 2026-27');
+const sectionCode = z.string().trim().toUpperCase().regex(/^[A-Z0-9()_-]{1,16}$/, 'Up to 16 letters, digits, ( ) _ or -');
+/** Every figure is entered by the company from an official source; nothing here is a built-in tax rate. */
+export const taxRuleParamsSchema = z.object({
+  slabs: z.array(z.object({ upTo: moneySchema.nullable(), rate: percentBp })).min(1, 'Add at least one slab').max(15),
+  standardDeduction: moneySchema.default(0),
+  rebate: z.object({ incomeLimit: moneySchema, maxRebate: moneySchema, marginalRelief: z.boolean().default(false) }).nullable().default(null),
+  cess: percentBp.default(0),
+  /** Sections a declaration may claim under this regime, each with an optional cap. Sections not listed are ignored. */
+  deductionCaps: z.array(z.object({ section: sectionCode, cap: moneySchema.nullable() })).max(30).default([]),
+  /** Above this taxable income the worksheet stops and asks for a manual computation (surcharge is not modelled). */
+  manualAbove: moneySchema.nullable().default(null),
+  roundTo: z.enum(['RUPEE', 'PAISE']).default('RUPEE'),
+}).superRefine((v, ctx) => {
+  const open = v.slabs.filter((s) => s.upTo === null).length;
+  if (open !== 1 || v.slabs[v.slabs.length - 1]!.upTo !== null) ctx.addIssue({ code: 'custom', path: ['slabs'], message: 'The last slab, and only the last, must have no upper limit' });
+  for (let i = 1; i < v.slabs.length - 1; i++) {
+    if ((v.slabs[i]!.upTo ?? 0) <= (v.slabs[i - 1]!.upTo ?? 0)) ctx.addIssue({ code: 'custom', path: ['slabs'], message: 'Slab limits must increase' });
+  }
+  if (new Set(v.deductionCaps.map((d) => d.section)).size !== v.deductionCaps.length) ctx.addIssue({ code: 'custom', path: ['deductionCaps'], message: 'Each section can appear once' });
+});
+export const taxRuleSetSchema = z.object({
+  financialYear: financialYearSchema,
+  regime: z.enum(TAX_REGIMES),
+  isDefault: z.boolean().default(false),
+  params: taxRuleParamsSchema,
+  sourceReference: optionalText(500),
+  notes: optionalText(500),
+});
+export const taxDeclarationSchema = z.object({
+  financialYear: financialYearSchema,
+  regime: z.enum(TAX_REGIMES),
+  deductions: z.array(z.object({ section: sectionCode, description: optionalText(120), amount: moneySchema.refine((p) => p > 0, 'Must be more than zero') })).max(30).default([]),
+  otherIncome: moneySchema.default(0),
+  previousEmployerIncome: moneySchema.default(0),
+  previousEmployerTds: moneySchema.default(0),
+});
+export const taxDeclarationReviewSchema = z.object({ decision: z.enum(['VERIFY', 'REJECT']), note: optionalText(500) })
+  .refine((v) => v.decision !== 'REJECT' || !!v.note, { path: ['note'], message: 'Say why the declaration is rejected' });
+export const tdsApplySchema = z.object({ employeeIds: z.array(z.uuid()).min(1, 'Choose at least one employee').max(5000) });
+
 // ---------------------------------------------------------------- Phase 5: talent and service
 const optionalId = optionalUuid;
 const isoDateTime = z.iso.datetime({ offset: true });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button, IconButton } from './Button';
 
@@ -7,6 +7,7 @@ export function Dialog({ open, onClose, title, description, children, footer, si
   open: boolean; onClose: () => void; title: string; description?: string; children?: ReactNode; footer?: ReactNode; size?: 'sm' | 'md' | 'lg';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -19,14 +20,14 @@ export function Dialog({ open, onClose, title, description, children, footer, si
       ref={ref}
       onClose={onClose}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className={`m-auto w-[calc(100%-2rem)] ${width} rounded-[var(--radius-card)] border border-line bg-surface p-0 text-ink shadow-[var(--shadow-pop)] backdrop:bg-navy/40`}
     >
       {open && (
         <div className="flex max-h-[85vh] flex-col">
           <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
             <div>
-              <h2 id="dialog-title" className="text-base font-semibold">{title}</h2>
+              <h2 id={titleId} className="text-base font-semibold">{title}</h2>
               {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
             </div>
             <IconButton label="Close dialog" onClick={onClose} className="-mr-2 -mt-1"><X className="size-4" /></IconButton>
