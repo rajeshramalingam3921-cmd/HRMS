@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Inbox, Pencil, Play, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Circle, Clock, Inbox, Pencil, Play, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import {
-  ACCRUAL_TYPES, LEAVE_STATUSES, LEAVE_STATUS_LABELS,
+  ACCRUAL_TYPES, LEAVE_APPROVAL_KINDS, LEAVE_APPROVAL_KIND_LABELS, LEAVE_STATUSES, LEAVE_STATUS_LABELS, type LeaveApprovalStepView,
   type CalendarEntry, type Holiday, type LeaveBalance, type LeaveLedgerEntry, type LeavePreview, type LeaveRequestItem,
   type LeaveStatusValue, type LeaveType, type Paginated,
 } from '@peopleos/shared';
@@ -28,6 +28,33 @@ const dateRangeLabel = (r: Pick<LeaveRequestItem, 'startDate' | 'endDate' | 'hal
   r.startDate === r.endDate
     ? `${formatDate(r.startDate)}${r.halfDay ? ` · ${r.halfDay === 'FIRST_HALF' ? 'first half' : 'second half'}` : ''}`
     : `${formatDate(r.startDate)} – ${formatDate(r.endDate)}`;
+
+const stepName = (s: Pick<LeaveApprovalStepView, 'kind' | 'approverName' | 'fallback'>) =>
+  `${LEAVE_APPROVAL_KIND_LABELS[s.kind]}${s.approverName ? ` · ${s.approverName}` : ''}${s.fallback ? ' (no manager)' : ''}`;
+const STEP_ICON = { APPROVED: Check, REJECTED: X, WAITING: Clock, UPCOMING: Circle, SKIPPED: Circle } as const;
+const STEP_TONE = { APPROVED: 'text-success', REJECTED: 'text-danger', WAITING: 'text-warning', UPCOMING: 'text-muted', SKIPPED: 'text-muted' } as const;
+const STEP_STATE = { APPROVED: 'approved', REJECTED: 'rejected', WAITING: 'waiting', UPCOMING: 'next', SKIPPED: 'not needed' } as const;
+
+/** The request's approval chain, one line per step. Hidden for single-step requests that are already decided. */
+function ApprovalSteps({ steps, compact }: { steps: LeaveApprovalStepView[]; compact?: boolean }) {
+  if (steps.length === 0 || (compact && steps.length === 1 && steps[0]!.state !== 'WAITING')) return null;
+  return (
+    <ol className="mt-1.5 space-y-0.5" aria-label="Approval steps">
+      {steps.map((s) => {
+        const Icon = STEP_ICON[s.state];
+        return (
+          <li key={s.step} className="flex items-start gap-1.5 text-xs">
+            <Icon className={`mt-px size-3.5 shrink-0 ${STEP_TONE[s.state]}`} aria-hidden />
+            <span className={s.state === 'UPCOMING' || s.state === 'SKIPPED' ? 'text-muted' : ''}>
+              {stepName(s)} <span className="text-muted">— {STEP_STATE[s.state]}{s.decidedBy && s.decidedBy !== s.approverName ? ` by ${s.decidedBy}` : ''}</span>
+              {s.note && !compact && <span className="block text-muted">“{s.note}”</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
 
 function useLeaveTypes() {
   return useQuery({ queryKey: ['leave-types'], queryFn: () => api<LeaveType[]>('/api/leave/types') });
@@ -117,6 +144,7 @@ function ApplyDialog({ onClose }: { onClose: () => void }) {
                   <p><span className="font-semibold">{formatDays(p.days)}</span> will be deducted{p.available !== null && <> · <span className={short ? 'font-semibold text-danger' : ''}>{formatNumber(p.available)} available</span></>}</p>
                   {p.excludedDates.length > 0 && <p className="mt-1 text-muted">Not counted: {p.excludedDates.map((d) => `${formatDate(d.date)} (${d.reason})`).join(', ')}</p>}
                   {short && <p className="mt-1 text-danger">This is more than your available balance.</p>}
+                  {p.approvers.length > 0 && <p className="mt-1 text-muted">Approval: {p.approvers.join(' → ')}</p>}
                 </>
               ) : null}
           </div>
@@ -133,8 +161,13 @@ function DecisionDialog({ request, action, onClose }: { request: LeaveRequestIte
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const m = useMutation({
-    mutationFn: () => api(`/api/leave/requests/${request.id}/${action}`, { method: 'POST', body: { note: note || undefined } }),
-    onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['leave'] }); await qc.invalidateQueries({ queryKey: ['dashboard'] }); toast('success', action === 'approve' ? 'Leave approved' : 'Leave rejected'); onClose(); },
+    mutationFn: () => api<{ final: boolean }>(`/api/leave/requests/${request.id}/${action}`, { method: 'POST', body: { note: note || undefined } }),
+    onSuccess: async (res) => {
+      await qc.invalidateQueries({ queryKey: ['leave'] }); await qc.invalidateQueries({ queryKey: ['dashboard'] });
+      const next = request.approvals.find((s) => s.state === 'UPCOMING');
+      toast('success', action === 'reject' ? 'Leave rejected' : res.final ? 'Leave approved' : `Approved at your step; sent to ${next ? LEAVE_APPROVAL_KIND_LABELS[next.kind].toLowerCase() : 'the next approver'}`);
+      onClose();
+    },
     onError: (e) => setError(errText(e)),
   });
   return (
@@ -196,7 +229,9 @@ function RequestsTable({ view, showEmployee, emptyTitle, emptyText }: { view: 'm
                 <Td className="hidden md:table-cell">{formatNumber(r.days)}</Td>
                 <Td>
                   <RequestStatus status={r.status} />
-                  {r.decidedBy && <p className="mt-1 text-xs text-muted">by {r.decidedBy}</p>}
+                  {r.status === 'PENDING' && r.approvals.length > 1 && <p className="mt-1 text-xs text-muted">Step {Math.min(r.approvals.filter((a) => a.state === 'APPROVED').length + 1, r.approvals.length)} of {r.approvals.length}</p>}
+                  <ApprovalSteps steps={r.approvals} compact />
+                  {r.decidedBy && r.approvals.length <= 1 && <p className="mt-1 text-xs text-muted">by {r.decidedBy}</p>}
                   {r.decisionNote && <p className="max-w-48 truncate text-xs text-muted" title={r.decisionNote}>“{r.decisionNote}”</p>}
                 </Td>
                 <Td>
@@ -383,11 +418,14 @@ function TypeDialog({ type, onClose }: { type: LeaveType | null; onClose: () => 
     accrual: type?.accrual ?? 'ANNUAL', carryForwardMax: String(type?.carryForwardMax ?? 0), allowHalfDay: type?.allowHalfDay ?? true,
     allowNegative: type?.allowNegative ?? false, isActive: type?.isActive ?? true,
   });
+  const [steps, setSteps] = useState(() => (type?.approvalSteps ?? [{ kind: 'MANAGER' as const, minDays: 0 }]).map((s) => ({ kind: s.kind, minDays: String(s.minDays) })));
+  const unused = LEAVE_APPROVAL_KINDS.filter((k) => !steps.some((s) => s.kind === k));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const m = useMutation({
     mutationFn: () => {
-      const body = { ...v, annualEntitlement: Number(v.annualEntitlement), carryForwardMax: Number(v.carryForwardMax) };
+      const body = { ...v, annualEntitlement: Number(v.annualEntitlement), carryForwardMax: Number(v.carryForwardMax),
+        approvalSteps: steps.map((s, i) => ({ kind: s.kind, minDays: i === 0 ? 0 : Number(s.minDays || 0) })) };
       return type ? api(`/api/leave/types/${type.id}`, { method: 'PATCH', body }) : api('/api/leave/types', { method: 'POST', body });
     },
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['leave-types'] }); await qc.invalidateQueries({ queryKey: ['leave'] }); toast('success', type ? 'Leave type updated' : 'Leave type added'); onClose(); },
@@ -417,6 +455,30 @@ function TypeDialog({ type, onClose }: { type: LeaveType | null; onClose: () => 
           <Checkbox label="Allow negative balance" checked={v.allowNegative} onChange={(e) => setV({ ...v, allowNegative: e.target.checked })} />
           {type && <Checkbox label="Active" checked={v.isActive} onChange={(e) => setV({ ...v, isActive: e.target.checked })} />}
         </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Approval steps</legend>
+          <p className="text-xs text-muted">Requests go through these in order. Later steps can apply only to longer requests. Nobody approves two steps of the same request; a request with no manager goes to HR.</p>
+          {Object.entries(errors).filter(([k]) => k.startsWith('approvalSteps')).map(([k, m]) => <p key={k} className="text-xs text-danger">{m}</p>)}
+          <ol className="space-y-2">
+            {steps.map((s, i) => (
+              <li key={i} className="flex flex-wrap items-end gap-2 rounded-[var(--radius-control)] border border-line p-2">
+                <span className="mb-2 w-6 text-center text-xs font-semibold text-muted" aria-hidden>{i + 1}</span>
+                <Field label={`Step ${i + 1} approver`} className="min-w-40 flex-1">{(p) => (
+                  <Select {...p} value={s.kind} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, kind: e.target.value as typeof s.kind } : x)))}>
+                    {LEAVE_APPROVAL_KINDS.filter((k) => k === s.kind || unused.includes(k)).map((k) => <option key={k} value={k}>{LEAVE_APPROVAL_KIND_LABELS[k]}</option>)}
+                  </Select>)}
+                </Field>
+                {i === 0 ? <p className="mb-2 text-xs text-muted">Every request</p> : (
+                  <Field label={`Step ${i + 1} applies from (days)`} className="w-40">{(p) => (
+                    <Input {...p} type="number" step="0.5" min="0" value={s.minDays} onChange={(e) => setSteps(steps.map((x, j) => (j === i ? { ...x, minDays: e.target.value } : x)))} />)}
+                  </Field>)}
+                {i > 0 && <IconButton label={`Remove step ${i + 1}`} onClick={() => setSteps(steps.filter((_, j) => j !== i))}><Trash2 className="size-4" /></IconButton>}
+              </li>
+            ))}
+          </ol>
+          {steps.length < 3 && unused.length > 0 && (
+            <Button size="sm" variant="ghost" icon={<Plus className="size-4" />} onClick={() => setSteps([...steps, { kind: unused[0]!, minDays: steps[steps.length - 1]!.minDays || '0' }])}>Add step</Button>)}
+        </fieldset>
       </form>
     </Dialog>
   );
@@ -519,7 +581,8 @@ function LeaveSettings({ year, setYear }: { year: number; setYear: (y: number) =
           <tbody>
             {types.isPending ? <SkeletonRows cols={6} rows={3} /> : types.data?.map((t) => (
               <tr key={t.id}>
-                <Td><p className="font-medium">{t.name}</p><p className="text-xs text-muted">{t.code} · {t.isPaid ? 'Paid' : 'Unpaid'}{t.allowHalfDay ? ' · half days' : ''}{t.allowNegative ? ' · can go negative' : ''}</p></Td>
+                <Td><p className="font-medium">{t.name}</p><p className="text-xs text-muted">{t.code} · {t.isPaid ? 'Paid' : 'Unpaid'}{t.allowHalfDay ? ' · half days' : ''}{t.allowNegative ? ' · can go negative' : ''}</p>
+                  <p className="text-xs text-muted">Approval: {t.approvalSteps.map((a, i) => `${LEAVE_APPROVAL_KIND_LABELS[a.kind]}${i > 0 && a.minDays > 0 ? ` (${formatNumber(a.minDays)}+ days)` : ''}`).join(' → ')}</p></Td>
                 <Td className="tabular-nums">{formatNumber(t.annualEntitlement)}</Td>
                 <Td className="hidden md:table-cell">{ACCRUAL_LABELS[t.accrual]}</Td>
                 <Td className="hidden tabular-nums md:table-cell">{t.carryForwardMax > 0 ? `Up to ${formatNumber(t.carryForwardMax)}` : 'None'}</Td>

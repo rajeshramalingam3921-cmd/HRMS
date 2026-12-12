@@ -13,8 +13,10 @@ import { canDecideFor, employeeScopeFilter, findEmployeeInScope } from '../auth/
 import { writeAudit } from '../lib/audit.js';
 import { countLeaveDays, loadCalendar, localParts } from '../lib/calendar.js';
 import { runAllocations } from '../lib/leave.js';
+import { awaitingCaller, canDecideStep, notifyStep, resolveChain, stepLabel, stepViews } from '../lib/leaveApproval.js';
+import type { LeaveApprovalStepConfig } from '../db/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../lib/errors.js';
-import { notify, notifyEmployee, notifyRoles } from '../lib/notify.js';
+import { notifyEmployee } from '../lib/notify.js';
 import { parse } from '../lib/validate.js';
 
 type Scoped = AuthContext & { companyId: string };
@@ -24,11 +26,12 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 function toLeaveType(r: {
   id: string; code: string; name: string; is_paid: boolean; annual_entitlement: string; accrual: LeaveType['accrual'];
-  carry_forward_max: string; allow_half_day: boolean; allow_negative: boolean; is_active: boolean;
+  carry_forward_max: string; allow_half_day: boolean; allow_negative: boolean; is_active: boolean; approval_steps: LeaveApprovalStepConfig[];
 }): LeaveType {
   return {
     id: r.id, code: r.code, name: r.name, isPaid: r.is_paid, annualEntitlement: num(r.annual_entitlement), accrual: r.accrual,
     carryForwardMax: num(r.carry_forward_max), allowHalfDay: r.allow_half_day, allowNegative: r.allow_negative, isActive: r.is_active,
+    approvalSteps: r.approval_steps,
   };
 }
 
@@ -65,6 +68,7 @@ export async function leaveRoutes(app: FastifyInstance) {
     const row = await db.insertInto('leave_types').values({
       company_id: auth.companyId, code: b.code, name: b.name, is_paid: b.isPaid, annual_entitlement: b.annualEntitlement,
       accrual: b.accrual, carry_forward_max: b.carryForwardMax, allow_half_day: b.allowHalfDay, allow_negative: b.allowNegative, is_active: b.isActive,
+      approval_steps: JSON.stringify(b.approvalSteps),
     }).returning('id').executeTakeFirstOrThrow();
     await writeAudit(db, req, { action: 'leave_type.created', entityType: 'leave_type', entityId: row.id, changedFields: Object.keys(b) });
     return reply.code(201).send({ id: row.id });
@@ -77,6 +81,7 @@ export async function leaveRoutes(app: FastifyInstance) {
     const res = await db.updateTable('leave_types').set({
       code: b.code, name: b.name, is_paid: b.isPaid, annual_entitlement: b.annualEntitlement, accrual: b.accrual,
       carry_forward_max: b.carryForwardMax, allow_half_day: b.allowHalfDay, allow_negative: b.allowNegative, is_active: b.isActive,
+      approval_steps: b.approvalSteps ? JSON.stringify(b.approvalSteps) : undefined,
     }).where('id', '=', id).where('company_id', '=', auth.companyId).executeTakeFirst();
     if (Number(res.numUpdatedRows) !== 1) throw notFound();
     await writeAudit(db, req, { action: 'leave_type.updated', entityType: 'leave_type', entityId: id, changedFields: Object.keys(b).filter((k) => (b as Record<string, unknown>)[k] !== undefined) });
@@ -239,7 +244,8 @@ export async function leaveRoutes(app: FastifyInstance) {
     const auth = requirePermission(req);
     const body = parse(leaveApplySchema, req.body);
     const v = await validateApplication(auth, body);
-    return { days: v.days, available: v.type.allow_negative ? null : v.available, excludedDates: v.excluded };
+    const chain = await resolveChain(db, auth.companyId, v.employeeId, v.type.approval_steps, v.days);
+    return { days: v.days, available: v.type.allow_negative ? null : v.available, excludedDates: v.excluded, approvers: chain.map((c) => stepLabel(c)) };
   });
 
   app.post('/api/leave/requests', async (req, reply) => {
@@ -250,19 +256,17 @@ export async function leaveRoutes(app: FastifyInstance) {
     if (!v.type.allow_negative && v.days > v.available) {
       throw badRequest(`Insufficient balance: ${v.available} day(s) available, ${v.days} requested.`, { leaveTypeId: 'Insufficient balance' });
     }
+    const chain = await resolveChain(db, auth.companyId, v.employeeId, v.type.approval_steps, v.days);
     const row = await db.insertInto('leave_requests').values({
       company_id: auth.companyId, employee_id: v.employeeId, leave_type_id: v.type.id, start_date: body.startDate, end_date: body.endDate,
-      half_day: body.halfDay ?? null, days: v.days, reason: body.reason ?? null, requested_by: auth.user.id,
+      half_day: body.halfDay ?? null, days: v.days, reason: body.reason ?? null, requested_by: auth.user.id, approval_chain: JSON.stringify(chain),
     }).returning('id').executeTakeFirstOrThrow();
-    await writeAudit(db, req, { action: 'leave.requested', entityType: 'leave_request', entityId: row.id, metadata: { days: v.days, type: v.type.code } });
+    await writeAudit(db, req, { action: 'leave.requested', entityType: 'leave_request', entityId: row.id, metadata: { days: v.days, type: v.type.code, steps: chain.map((c) => c.kind) } });
 
-    const emp = await db.selectFrom('employees as e').leftJoin('employees as m', 'm.id', 'e.manager_id')
-      .select(['e.first_name', 'e.last_name', 'm.user_id as manager_user']).where('e.id', '=', v.employeeId).executeTakeFirstOrThrow();
-    const n = { type: 'leave.requested', title: `${emp.first_name} ${emp.last_name}`.trim() + ` requested ${v.days} day(s) of ${v.type.name}`,
-      body: `${body.startDate} to ${body.endDate}`, link: '/leave?tab=approvals' };
-    if (emp.manager_user) await notify(db, { companyId: auth.companyId, userId: emp.manager_user, ...n });
-    else await notifyRoles(db, auth.companyId, ['HR_ADMIN', 'HR_EXECUTIVE'], n);
-    return reply.code(201).send({ id: row.id, days: v.days });
+    const emp = await db.selectFrom('employees').select(['first_name', 'last_name']).where('id', '=', v.employeeId).executeTakeFirstOrThrow();
+    await notifyStep(db, auth.companyId, chain[0]!, { type: 'leave.requested', title: `${emp.first_name} ${emp.last_name}`.trim() + ` requested ${v.days} day(s) of ${v.type.name}`,
+      body: `${body.startDate} to ${body.endDate}`, link: '/leave?tab=approvals' });
+    return reply.code(201).send({ id: row.id, days: v.days, approvalSteps: chain.length });
   });
 
   app.get('/api/leave/requests', async (req): Promise<Paginated<LeaveRequestItem>> => {
@@ -283,8 +287,14 @@ export async function leaveRoutes(app: FastifyInstance) {
     } else {
       const perms = q.view === 'approvals' ? ['leave.approve', 'leave.manage'] as const : ['leave.read', 'leave.approve', 'leave.manage'] as const;
       if (!perms.some((p) => auth.permissions.has(p))) throw forbidden();
-      // leave.manage sees company-wide; otherwise the role's data scope.
-      if (!auth.permissions.has('leave.manage')) base = base.where(employeeScopeFilter(auth));
+      const status = q.status ?? (q.view === 'approvals' ? 'PENDING' : undefined);
+      const manage = auth.permissions.has('leave.manage');
+      if (q.view === 'approvals' && status === 'PENDING') {
+        base = base.where(awaitingCaller(auth) as never);
+      } else if (!manage) {
+        // leave.manage sees company-wide; otherwise the role's data scope.
+        base = base.where(employeeScopeFilter(auth));
+      }
       if (q.view === 'approvals' && auth.employeeId) base = base.where('r.employee_id', '<>', auth.employeeId);
     }
     const status = q.status ?? (q.view === 'approvals' ? 'PENDING' : undefined);
@@ -294,22 +304,25 @@ export async function leaveRoutes(app: FastifyInstance) {
     const [{ total }, rows] = await Promise.all([
       base.select(sql<number>`count(*)::int`.as('total')).executeTakeFirstOrThrow(),
       base.select(['r.id', 'r.employee_id', 'r.start_date', 'r.end_date', 'r.half_day', 'r.days', 'r.reason', 'r.status', 'r.decided_at',
-        'r.decision_note', 'r.created_at', 'e.first_name', 'e.last_name', 'e.employee_code', 't.id as type_id', 't.code', 't.name', 'u.full_name as decided_by'])
+        'r.decision_note', 'r.created_at', 'r.approval_chain', 'r.current_step', 'e.first_name', 'e.last_name', 'e.employee_code', 't.id as type_id', 't.code', 't.name', 'u.full_name as decided_by'])
         .orderBy(q.view === 'approvals' ? 'r.start_date' : 'r.created_at', q.view === 'approvals' ? 'asc' : 'desc')
         .limit(q.pageSize).offset((q.page - 1) * q.pageSize).execute(),
     ]);
     const today = await companyToday(auth.companyId);
+    const views = await stepViews(db, auth.companyId, rows);
+    const mine = new Set(rows.length ? (await db.selectFrom('leave_approvals').select('request_id').where('company_id', '=', auth.companyId)
+      .where('decided_by', '=', auth.user.id).where('request_id', 'in', rows.map((r) => r.id)).execute()).map((a) => a.request_id) : []);
     const items: LeaveRequestItem[] = [];
     for (const r of rows) {
       const own = r.employee_id === auth.employeeId;
-      const canDecide = r.status === 'PENDING' && await canDecideFor(db, auth, r.employee_id, 'leave.approve', 'leave.manage');
+      const canDecide = await canDecideStep(db, auth, r, mine.has(r.id) ? [auth.user.id] : []);
       const canCancel = (r.status === 'PENDING' && (own || auth.permissions.has('leave.manage')))
         || (r.status === 'APPROVED' && ((own && r.start_date > today) || auth.permissions.has('leave.manage')));
       items.push({
         id: r.id, employee: { id: r.employee_id, fullName: `${r.first_name} ${r.last_name}`.trim(), employeeCode: r.employee_code },
         leaveType: { id: r.type_id, code: r.code, name: r.name }, startDate: r.start_date, endDate: r.end_date, halfDay: r.half_day,
         days: num(r.days), reason: r.reason, status: r.status, decidedBy: r.decided_by, decidedAt: r.decided_at ? new Date(r.decided_at).toISOString() : null,
-        decisionNote: r.decision_note, createdAt: new Date(r.created_at).toISOString(), canDecide, canCancel,
+        decisionNote: r.decision_note, createdAt: new Date(r.created_at).toISOString(), approvals: views.get(r.id) ?? [], canDecide, canCancel,
       });
     }
     return { items, page: q.page, pageSize: q.pageSize, total };
@@ -319,12 +332,28 @@ export async function leaveRoutes(app: FastifyInstance) {
     return db.transaction().execute(async (trx) => {
       const r = await trx.selectFrom('leave_requests').selectAll().where('id', '=', reqId).where('company_id', '=', auth.companyId).forUpdate().executeTakeFirst();
       if (!r) throw notFound('Request not found');
-      if (!(await canDecideFor(db, auth, r.employee_id, 'leave.approve', 'leave.manage'))) {
-        // Hide requests outside scope; for own requests say so explicitly.
-        if (r.employee_id === auth.employeeId) throw forbidden('You cannot approve your own request.');
-        throw notFound('Request not found');
-      }
+      if (r.employee_id === auth.employeeId) throw forbidden('You cannot approve your own request.');
+      const prior = await trx.selectFrom('leave_approvals').select('decided_by').where('request_id', '=', r.id).execute();
+      const priorIds = prior.map((p) => p.decided_by);
+      // Callers who can neither see this request nor are named in its chain get 404.
+      const named = !!auth.employeeId && (r.approval_chain ?? []).some((s) => s.approverEmployeeId === auth.employeeId);
+      const visible = named || await canDecideFor(db, auth, r.employee_id, 'leave.approve', 'leave.manage');
+      if (!visible) throw notFound('Request not found');
       if (r.status !== 'PENDING') throw conflict(`This request is already ${r.status.toLowerCase()}.`);
+      if (!(await canDecideStep(db, auth, r, priorIds))) {
+        if (priorIds.includes(auth.user.id)) throw forbidden('You decided an earlier step of this request; someone else must decide this one.');
+        throw forbidden('This request is waiting for another approver.');
+      }
+      const chain = r.approval_chain ?? [{ kind: 'MANAGER' as const }];
+      const step = r.current_step;
+      await trx.insertInto('leave_approvals').values({
+        company_id: auth.companyId, request_id: r.id, step, kind: chain[step]!.kind, decision: action, decided_by: auth.user.id, note,
+      }).execute();
+      const isFinal = action === 'REJECTED' || step >= chain.length - 1;
+      if (!isFinal) {
+        await trx.updateTable('leave_requests').set({ current_step: step + 1, approval_chain: JSON.stringify(chain) }).where('id', '=', r.id).execute();
+        return { r, final: false, next: chain[step + 1]! };
+      }
       if (action === 'APPROVED') {
         const type = await trx.selectFrom('leave_types').select(['allow_negative', 'name']).where('id', '=', r.leave_type_id).executeTakeFirstOrThrow();
         const year = Number(r.start_date.slice(0, 4));
@@ -339,7 +368,7 @@ export async function leaveRoutes(app: FastifyInstance) {
       }
       await trx.updateTable('leave_requests').set({ status: action, decided_by: auth.user.id, decided_at: new Date(), decision_note: note })
         .where('id', '=', r.id).execute();
-      return r;
+      return { r, final: true, next: null };
     });
   }
 
@@ -349,13 +378,23 @@ export async function leaveRoutes(app: FastifyInstance) {
       const { id } = parse(idParam, req.params);
       const { note } = parse(decisionSchema, req.body ?? {});
       if (action === 'REJECTED' && !note) throw badRequest('Add a reason for rejecting.', { note: 'Required when rejecting' });
-      const r = await decide(id, auth, action, note ?? null);
-      await writeAudit(db, req, { action: `leave.${path === 'approve' ? 'approved' : 'rejected'}`, entityType: 'leave_request', entityId: id });
-      await notifyEmployee(db, auth.companyId, r.employee_id, {
-        type: `leave.${action.toLowerCase()}`, title: `Your leave from ${r.start_date} was ${action === 'APPROVED' ? 'approved' : 'rejected'}`,
-        body: note ?? undefined, link: '/leave',
+      const { r, final, next } = await decide(id, auth, action, note ?? null);
+      await writeAudit(db, req, {
+        action: final ? `leave.${path === 'approve' ? 'approved' : 'rejected'}` : 'leave.step_approved', entityType: 'leave_request', entityId: id,
+        metadata: { step: r.current_step, of: (r.approval_chain ?? [1]).length },
       });
-      return { ok: true };
+      if (final) {
+        await notifyEmployee(db, auth.companyId, r.employee_id, {
+          type: `leave.${action.toLowerCase()}`, title: `Your leave from ${r.start_date} was ${action === 'APPROVED' ? 'approved' : 'rejected'}`,
+          body: note ?? undefined, link: '/leave',
+        });
+      } else if (next) {
+        const emp = await db.selectFrom('employees').select(['first_name', 'last_name']).where('id', '=', r.employee_id).executeTakeFirstOrThrow();
+        await notifyStep(db, auth.companyId, next, { type: 'leave.requested', title: `${emp.first_name} ${emp.last_name}`.trim() + ` — leave from ${r.start_date} needs your approval`,
+          body: 'Approved at the previous step.', link: '/leave?tab=approvals' });
+        await notifyEmployee(db, auth.companyId, r.employee_id, { type: 'leave.step_approved', title: `Your leave from ${r.start_date} was approved at step ${r.current_step + 1}; waiting for ${stepLabel(next).toLowerCase()}`, link: '/leave' });
+      }
+      return { ok: true, final, status: final ? action : 'PENDING' };
     });
   }
 

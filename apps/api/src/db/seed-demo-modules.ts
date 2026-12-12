@@ -8,6 +8,7 @@ import { startChecklist } from '../lib/lifecycle.js';
 import type { DB } from './index.js';
 import { computeMetrics, ruleOf } from '../lib/attendance.js';
 import { addDays, localParts, weekday, zonedToUtc } from '../lib/calendar.js';
+import { resolveChain } from '../lib/leaveApproval.js';
 import { runAllocations } from '../lib/leave.js';
 
 export async function seedDemoModules(db: DB, encrypt: (plain: string) => string) {
@@ -66,8 +67,10 @@ export async function seedDemoModules(db: DB, encrypt: (plain: string) => string
     for (const [i, e] of reports.entries()) {
       const d = nextWorkday(addDays(today, 7 + i * 3));
       if (d.slice(0, 4) !== today.slice(0, 4)) continue;
+      const steps = (await db.selectFrom('leave_types').select('approval_steps').where('id', '=', types.CL!).executeTakeFirstOrThrow()).approval_steps;
       await db.insertInto('leave_requests').values({
         company_id: cid, employee_id: e.id, leave_type_id: types.CL!, start_date: d, end_date: d, days: 1, reason: 'Personal work (sample)',
+        approval_chain: JSON.stringify(await resolveChain(db, cid, e.id, steps, 1)),
       }).execute();
     }
     done.push('sample leave requests');

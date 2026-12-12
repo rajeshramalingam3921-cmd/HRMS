@@ -240,6 +240,20 @@ export interface LeaveType {
   allowHalfDay: boolean;
   allowNegative: boolean;
   isActive: boolean;
+  approvalSteps: { kind: 'MANAGER' | 'SKIP_LEVEL' | 'HR'; minDays: number }[];
+}
+
+export interface LeaveApprovalStepView {
+  step: number;
+  kind: 'MANAGER' | 'SKIP_LEVEL' | 'HR';
+  /** Named approver for manager steps, when known. */
+  approverName: string | null;
+  /** True when a manager step was routed to HR because there was no manager. */
+  fallback: boolean;
+  state: 'APPROVED' | 'REJECTED' | 'WAITING' | 'UPCOMING' | 'SKIPPED';
+  decidedBy: string | null;
+  decidedAt: string | null;
+  note: string | null;
 }
 
 export interface LeaveBalance {
@@ -268,6 +282,8 @@ export interface LeaveRequestItem {
   decidedAt: string | null;
   decisionNote: string | null;
   createdAt: string;
+  /** Empty for requests decided before approval chains existed. */
+  approvals: LeaveApprovalStepView[];
   canDecide: boolean;
   canCancel: boolean;
 }
@@ -295,6 +311,8 @@ export interface LeavePreview {
   days: number;
   available: number | null;
   excludedDates: { date: string; reason: string }[];
+  /** Who will be asked, in order. */
+  approvers: string[];
 }
 
 export interface Shift {

@@ -196,6 +196,27 @@ export const LEAVE_STATUS_LABELS: Record<LeaveStatusValue, string> = {
 };
 export const ACCRUAL_TYPES = ['ANNUAL', 'MONTHLY', 'NONE'] as const;
 
+export const LEAVE_APPROVAL_KINDS = ['MANAGER', 'SKIP_LEVEL', 'HR'] as const;
+export type LeaveApprovalKind = (typeof LEAVE_APPROVAL_KINDS)[number];
+export const LEAVE_APPROVAL_KIND_LABELS: Record<LeaveApprovalKind, string> = {
+  MANAGER: 'Reporting manager', SKIP_LEVEL: "Manager's manager", HR: 'HR',
+};
+/**
+ * A leave type's approval chain, in order. A step with minDays applies only to requests of at
+ * least that many days. The first step applies to every request.
+ */
+export const leaveApprovalStepsSchema = z.array(z.object({
+  kind: z.enum(LEAVE_APPROVAL_KINDS),
+  minDays: z.number().min(0).max(366).multipleOf(0.5).default(0),
+})).min(1, 'Add at least one approval step').max(3, 'Up to three approval steps').superRefine((steps, ctx) => {
+  if (steps[0] && steps[0].minDays !== 0) ctx.addIssue({ code: 'custom', path: [0, 'minDays'], message: 'The first step applies to every request' });
+  const kinds = steps.map((s) => s.kind);
+  if (new Set(kinds).size !== kinds.length) ctx.addIssue({ code: 'custom', path: [], message: 'Each approver can appear only once' });
+  steps.forEach((s, i) => {
+    if (i > 0 && s.minDays < steps[i - 1]!.minDays) ctx.addIssue({ code: 'custom', path: [i, 'minDays'], message: 'Later steps cannot apply to shorter requests than earlier ones' });
+  });
+});
+
 const leaveTypeFields = {
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{1,12}$/, 'Up to 12 letters, numbers, - or _'),
   name: trimmed(80),
@@ -206,6 +227,7 @@ const leaveTypeFields = {
   allowHalfDay: z.boolean(),
   allowNegative: z.boolean(),
   isActive: z.boolean(),
+  approvalSteps: leaveApprovalStepsSchema,
 };
 export const leaveTypeCreateSchema = z.object({
   ...leaveTypeFields,
@@ -215,6 +237,7 @@ export const leaveTypeCreateSchema = z.object({
   allowHalfDay: leaveTypeFields.allowHalfDay.default(true),
   allowNegative: leaveTypeFields.allowNegative.default(false),
   isActive: leaveTypeFields.isActive.default(true),
+  approvalSteps: leaveApprovalStepsSchema.default([{ kind: 'MANAGER', minDays: 0 }]),
 });
 export const leaveTypeUpdateSchema = z.object(leaveTypeFields).partial();
 

@@ -3,6 +3,7 @@ import { sql } from 'kysely';
 import type { DashboardSummary } from '@peopleos/shared';
 import { requirePermission } from '../auth/plugin.js';
 import { employeeScopeFilter } from '../auth/scope.js';
+import { awaitingCaller } from '../lib/leaveApproval.js';
 import { loadCalendar, localParts, nonWorkingReason } from '../lib/calendar.js';
 
 /**
@@ -84,7 +85,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
     }
 
     // Requests waiting for this user's decision.
-    const pendingFor = async (table: 'leave_requests' | 'attendance_regularizations', approve: 'leave.approve' | 'attendance.approve', manage: 'leave.manage' | 'attendance.manage') => {
+    const pendingFor = async (table: 'attendance_regularizations', approve: 'attendance.approve', manage: 'attendance.manage') => {
       if (!auth.permissions.has(approve) && !auth.permissions.has(manage)) return 0;
       let q = db.selectFrom(`${table} as r` as 'leave_requests as r').innerJoin('employees as e', 'e.id', 'r.employee_id')
         .select(sql<number>`count(*)::int`.as('n')).where('r.company_id', '=', auth.companyId).where('r.status', '=', 'PENDING');
@@ -93,7 +94,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
       return (await q.executeTakeFirstOrThrow()).n;
     };
     const pendingApprovals = {
-      leave: await pendingFor('leave_requests', 'leave.approve', 'leave.manage'),
+      leave: (await db.selectFrom('leave_requests as r').innerJoin('employees as e', 'e.id', 'r.employee_id')
+        .select(sql<number>`count(*)::int`.as('n')).where(awaitingCaller(auth) as never).executeTakeFirstOrThrow()).n,
       attendance: await pendingFor('attendance_regularizations', 'attendance.approve', 'attendance.manage'),
     };
 

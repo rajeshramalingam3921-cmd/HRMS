@@ -228,8 +228,26 @@ export interface LeaveTypesTable {
   allow_half_day: Generated<boolean>;
   allow_negative: Generated<boolean>;
   is_active: Generated<boolean>;
+  approval_steps: ColumnType<LeaveApprovalStepConfig[], string | undefined, string>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+}
+
+export type LeaveApprovalKind = 'MANAGER' | 'SKIP_LEVEL' | 'HR';
+export interface LeaveApprovalStepConfig { kind: LeaveApprovalKind; minDays: number }
+/** One step of a request's resolved chain. approverEmployeeId is set for MANAGER / SKIP_LEVEL. */
+export interface LeaveChainStep { kind: LeaveApprovalKind; approverEmployeeId?: string | null; fallback?: boolean }
+
+export interface LeaveApprovalsTable {
+  id: Generated<string>;
+  company_id: string;
+  request_id: string;
+  step: number;
+  kind: LeaveApprovalKind;
+  decision: 'APPROVED' | 'REJECTED';
+  decided_by: string;
+  note: string | null;
+  created_at: Generated<Date>;
 }
 
 export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -249,6 +267,8 @@ export interface LeaveRequestsTable {
   decided_by: string | null;
   decided_at: NullableTimestamp;
   decision_note: string | null;
+  approval_chain: ColumnType<LeaveChainStep[] | null, string | null | undefined, string | null>;
+  current_step: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
@@ -641,6 +661,7 @@ export interface Database {
   leave_types: LeaveTypesTable;
   leave_requests: LeaveRequestsTable;
   leave_ledger: LeaveLedgerTable;
+  leave_approvals: LeaveApprovalsTable;
   shifts: ShiftsTable;
   attendance_records: AttendanceRecordsTable;
   attendance_regularizations: AttendanceRegularizationsTable;
