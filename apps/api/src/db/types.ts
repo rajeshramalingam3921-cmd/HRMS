@@ -574,6 +574,7 @@ export interface CertificationsTable {
   id: Generated<string>; company_id: string; employee_id: string; name: string; issuer: string; credential_id: string | null;
   issued_on: DateCol; expires_on: NullDate; status: Generated<'PENDING' | 'VERIFIED' | 'REJECTED'>; review_note: string | null;
   verified_by: string | null; verified_at: Date | null; created_by: string | null; created_at: TS; updated_at: TS;
+  file_id: Generated<string | null>;
 }
 export interface SkillsTable {
   id: Generated<string>; company_id: string; name: string; category: string | null; is_active: Generated<boolean>; created_at: TS;
@@ -608,6 +609,17 @@ export interface FinalSettlementsTable {
 export interface FinalSettlementLinesTable {
   id: Generated<string>; company_id: string; settlement_id: string; seq: number; kind: 'EARNING' | 'DEDUCTION'; code: string; label: string;
   amount_paise: Paise; source: 'COMPUTED' | 'MANUAL'; basis: Json<Record<string, unknown>>; created_by: string | null; created_at: TS;
+}
+
+// ---------------- Documents ----------------
+export interface StoredFilesTable {
+  id: Generated<string>; company_id: string; storage_key: string; original_name: string; content_type: string; size_bytes: number;
+  sha256: string; uploaded_by: string | null; created_at: TS;
+}
+export interface EmployeeDocumentsTable {
+  id: Generated<string>; company_id: string; employee_id: string; file_id: string; category: string; title: string; expires_on: NullDate;
+  status: Generated<'ACTIVE' | 'ARCHIVED'>; uploaded_by: string | null; archived_by: string | null; archived_at: Date | null;
+  archive_reason: string | null; created_at: TS;
 }
 
 export interface Database {
@@ -668,6 +680,8 @@ export interface Database {
   tax_declarations: TaxDeclarationsTable;
   final_settlements: FinalSettlementsTable;
   final_settlement_lines: FinalSettlementLinesTable;
+  stored_files: StoredFilesTable;
+  employee_documents: EmployeeDocumentsTable;
 }
 
 export type EmployeeRow = Selectable<EmployeesTable>;

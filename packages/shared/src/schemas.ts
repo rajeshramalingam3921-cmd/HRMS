@@ -375,6 +375,22 @@ export const payrollAdjustmentSchema = z.object({
 });
 export const reopenSchema = z.object({ reason: trimmed(300) });
 
+// ---------------- Documents ----------------
+export const DOCUMENT_CATEGORIES = ['ID_PROOF', 'ADDRESS_PROOF', 'EDUCATION', 'EXPERIENCE', 'CONTRACT', 'OFFER_LETTER', 'TAX_PROOF', 'MEDICAL', 'OTHER'] as const;
+export type DocumentCategory = (typeof DOCUMENT_CATEGORIES)[number];
+export const DOCUMENT_CATEGORY_LABELS: Record<DocumentCategory, string> = {
+  ID_PROOF: 'Identity proof', ADDRESS_PROOF: 'Address proof', EDUCATION: 'Education', EXPERIENCE: 'Experience / relieving letter',
+  CONTRACT: 'Employment contract', OFFER_LETTER: 'Offer letter', TAX_PROOF: 'Tax proof', MEDICAL: 'Medical', OTHER: 'Other',
+};
+/** Metadata sent as query parameters alongside the raw file body. */
+export const documentMetaSchema = z.object({
+  category: z.enum(DOCUMENT_CATEGORIES),
+  title: trimmed(160),
+  expiresOn: optionalDate,
+  name: z.string().max(255).optional(),
+});
+export const documentArchiveSchema = z.object({ reason: trimmed(300) });
+
 // ---------------- Full-and-final settlement ----------------
 export const SETTLEMENT_STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'PAID', 'CANCELLED'] as const;
 export type SettlementStatus = (typeof SETTLEMENT_STATUSES)[number];

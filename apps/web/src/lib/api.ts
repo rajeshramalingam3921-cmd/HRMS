@@ -44,6 +44,28 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return data as T;
 }
 
+/** Sends a file as the raw request body (the server checks its real type). Metadata goes in the query string. */
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json', 'Content-Type': file.type || 'application/octet-stream' };
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let res: Response;
+  try {
+    res = await fetch(path, { method: 'POST', headers, credentials: 'same-origin', body: file });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your connection and try again.');
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* e.g. a proxy error page */ }
+  if (!res.ok) {
+    const e = (data as ApiErrorBody | null)?.error;
+    if (res.status === 401) onUnauthorized?.();
+    const msg = res.status === 413 ? 'The file is larger than the upload limit.' : e?.message ?? `Upload failed (${res.status})`;
+    throw new ApiError(res.status, e?.code ?? 'ERROR', msg, e?.fields);
+  }
+  return data as T;
+}
+
 export function qs(params: Record<string, string | number | undefined | null>) {
   const s = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') s.set(k, String(v));
@@ -58,7 +80,7 @@ export function qs(params: Record<string, string | number | undefined | null>) {
 export async function downloadFile(path: string, fallbackName: string): Promise<void> {
   let res: Response;
   try {
-    res = await fetch(path, { credentials: 'same-origin', headers: { Accept: 'text/csv, application/json' } });
+    res = await fetch(path, { credentials: 'same-origin', headers: { Accept: '*/*' } });
   } catch {
     throw new ApiError(0, 'NETWORK', 'Unable to reach the server. Check your connection and try again.');
   }

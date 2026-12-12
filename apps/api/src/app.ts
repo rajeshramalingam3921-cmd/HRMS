@@ -27,6 +27,7 @@ import { reportRoutes } from './routes/reports.js';
 import { learningRoutes } from './routes/learning.js';
 import { taxRoutes } from './routes/tax.js';
 import { settlementRoutes } from './routes/settlements.js';
+import { documentRoutes } from './routes/documents.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { createAnthropicAssistant, type AssistantClient } from './lib/assistant.js';
 import { Encryptor } from './lib/crypto.js';
@@ -127,6 +128,7 @@ export async function buildApp(opts: { config: AppConfig; db: DB; assistant?: As
   await app.register(learningRoutes);
   await app.register(taxRoutes);
   await app.register(settlementRoutes);
+  await app.register(documentRoutes);
   await app.register(reportRoutes);
   await app.register(assistantRoutes);
   return app;

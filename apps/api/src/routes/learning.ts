@@ -251,8 +251,8 @@ export async function learningRoutes(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Certifications
   const certQuery = (companyId: string) => db.selectFrom('certifications as k').innerJoin('employees as e', 'e.id', 'k.employee_id')
-    .leftJoin('users as v', 'v.id', 'k.verified_by')
-    .selectAll('k').select(['e.first_name', 'e.last_name', 'v.full_name as verified_by_name',
+    .leftJoin('users as v', 'v.id', 'k.verified_by').leftJoin('stored_files as f', 'f.id', 'k.file_id')
+    .selectAll('k').select(['e.first_name', 'e.last_name', 'v.full_name as verified_by_name', 'f.original_name as file_name', 'f.size_bytes as file_size',
       sql<string>`CASE WHEN k.expires_on IS NULL THEN 'NONE' WHEN k.expires_on < current_date THEN 'EXPIRED' WHEN k.expires_on <= current_date + 60 THEN 'EXPIRING' ELSE 'VALID' END`.as('expiry')])
     .where('k.company_id', '=', companyId);
 
@@ -279,6 +279,7 @@ export async function learningRoutes(app: FastifyInstance) {
         credentialId: k.credential_id, issuedOn: k.issued_on, expiresOn: k.expires_on, status: k.status, reviewNote: k.review_note,
         verifiedByName: k.verified_by_name, verifiedAt: iso(k.verified_at), expiry: k.expiry as Certification['expiry'],
         canEdit: own ? auth.permissions.has('learning.self') : manage, canReview: manage && !own && k.status === 'PENDING',
+        attachment: k.file_name ? { name: k.file_name, size: k.file_size ?? 0 } : null,
       };
     });
   });

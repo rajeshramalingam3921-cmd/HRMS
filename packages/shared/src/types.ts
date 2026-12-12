@@ -813,6 +813,7 @@ export interface Certification {
   expiry: 'NONE' | 'VALID' | 'EXPIRING' | 'EXPIRED';
   canEdit: boolean;
   canReview: boolean;
+  attachment: { name: string; size: number } | null;
 }
 
 export interface Skill { id: string; name: string; category: string | null; isActive: boolean; holders: number }
@@ -944,4 +945,26 @@ export interface SettlementCandidate {
   employeeCode: string;
   exitDate: string;
   status: string;
+}
+
+// ---------------- Documents ----------------
+export interface EmployeeDocument {
+  id: string;
+  category: string;
+  title: string;
+  expiresOn: string | null;
+  expiry: 'NONE' | 'VALID' | 'EXPIRING' | 'EXPIRED';
+  status: 'ACTIVE' | 'ARCHIVED';
+  file: { name: string; type: string; size: number };
+  uploadedBy: string | null;
+  createdAt: string;
+  archivedBy: string | null;
+  archivedAt: string | null;
+  archiveReason: string | null;
+}
+export interface EmployeeDocuments {
+  documents: EmployeeDocument[];
+  canUpload: boolean;
+  canArchive: boolean;
+  maxUploadMb: number;
 }

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, BookOpenCheck, ExternalLink, GraduationCap, Pencil, Plus, Sparkles, Trash2, UserPlus, X } from 'lucide-react';
+import { Award, BookOpenCheck, ExternalLink, GraduationCap, Paperclip, Pencil, Plus, Sparkles, Trash2, UserPlus, X } from 'lucide-react';
 import {
   COURSE_CATEGORIES, COURSE_CATEGORY_LABELS, COURSE_DELIVERIES, COURSE_DELIVERY_LABELS, ENROLLMENT_STATUS_LABELS, SKILL_LEVEL_LABELS,
   type Certification, type Course, type Enrollment, type MySkill, type Skill, type SkillMatrix,
 } from '@peopleos/shared';
-import { api } from '../lib/api';
+import { api, downloadFile, uploadFile } from '../lib/api';
+import { FilePicker, fileSize } from './Documents';
 import { useAuth } from '../lib/auth';
 import { errText, useSubmit } from '../lib/forms';
 import { formatDate } from '../lib/format';
@@ -168,6 +169,31 @@ function VerifyBadge({ c }: { c: Certification }) {
   return <Badge tone="warning">Awaiting verification</Badge>;
 }
 
+function AttachmentButton({ c }: { c: Certification }) {
+  const toast = useToast();
+  if (!c.attachment) return null;
+  const name = c.attachment.name;
+  return <Button size="sm" variant="ghost" icon={<Paperclip className="size-4" />} aria-label={`Download certificate file for ${c.name}`}
+    onClick={() => downloadFile(`/api/learning/certifications/${c.id}/attachment`, name).catch((e) => toast('error', errText(e)))}>{fileSize(c.attachment.size)}</Button>;
+}
+
+function AttachDialog({ cert, onClose }: { cert: Certification; onClose: () => void }) {
+  const toast = useToast();
+  const invalidate = useInvalidate();
+  const [file, setFile] = useState<File | null>(null);
+  const m = useSubmit(() => {
+    if (!file) throw new Error('Choose a file to upload.');
+    return uploadFile(`/api/learning/certifications/${cert.id}/attachment?name=${encodeURIComponent(file.name)}`, file);
+  }, () => { toast('success', 'Certificate attached and sent for verification'); invalidate(); onClose(); });
+  return (
+    <Dialog open onClose={onClose} title={`${cert.attachment ? 'Replace' : 'Attach'} certificate: ${cert.name}`}
+      description="Attaching a file sends the certification back to HR for verification."
+      footer={<><Button onClick={onClose}>Cancel</Button><Button variant="primary" loading={m.isPending} onClick={() => m.mutate()}>Upload</Button></>}>
+      <div className="space-y-3">{m.error && <Alert>{m.error}</Alert>}<FilePicker file={file} setFile={setFile} maxMb={10} /></div>
+    </Dialog>
+  );
+}
+
 function ReviewDialog({ cert, onClose }: { cert: Certification; onClose: () => void }) {
   const toast = useToast();
   const invalidate = useInvalidate();
@@ -184,6 +210,7 @@ function ReviewDialog({ cert, onClose }: { cert: Certification; onClose: () => v
         <div><dt className="text-xs text-muted">Issuer</dt><dd>{cert.issuer}</dd></div>
         <div><dt className="text-xs text-muted">Credential ID</dt><dd>{cert.credentialId ?? '—'}</dd></div>
         <div><dt className="text-xs text-muted">Issued / expires</dt><dd>{formatDate(cert.issuedOn)} / {cert.expiresOn ? formatDate(cert.expiresOn) : 'no expiry'}</dd></div>
+        <div className="col-span-2"><dt className="text-xs text-muted">Certificate file</dt><dd>{cert.attachment ? <AttachmentButton c={cert} /> : 'None attached — ask the employee for a copy or check with the issuer.'}</dd></div>
       </dl>
       <Field label="Note" error={m.errors.note} hint="Required if it cannot be verified.">{(p) => <Textarea {...p} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
     </Dialog>
@@ -193,6 +220,7 @@ function ReviewDialog({ cert, onClose }: { cert: Certification; onClose: () => v
 function Certifications({ view }: { view: 'mine' | 'team' | 'review' }) {
   const [editing, setEditing] = useState<Certification | 'new' | null>(null);
   const [reviewing, setReviewing] = useState<Certification | null>(null);
+  const [attaching, setAttaching] = useState<Certification | null>(null);
   const { data, isPending, error } = useQuery({ queryKey: ['learning-certs', view], queryFn: () => api<Certification[]>(`/api/learning/certifications?view=${view}`) });
   const title = view === 'mine' ? 'My certifications' : view === 'team' ? 'Team certifications' : 'Certifications to verify';
   return (
@@ -212,10 +240,12 @@ function Certifications({ view }: { view: 'mine' | 'team' | 'review' }) {
                 <Td>{formatDate(c.issuedOn)}</Td>
                 <Td><ExpiryBadge c={c} /></Td>
                 <Td><VerifyBadge c={c} />{c.status === 'REJECTED' && c.reviewNote && <span className="block text-xs text-muted">{c.reviewNote}</span>}</Td>
-                <Td className="text-right">
+                <Td className="text-right"><div className="flex flex-wrap justify-end gap-1">
+                  <AttachmentButton c={c} />
                   {c.canReview && <Button size="sm" variant="primary" onClick={() => setReviewing(c)}>Review</Button>}
+                  {view === 'mine' && c.canEdit && <Button size="sm" variant="ghost" onClick={() => setAttaching(c)}>{c.attachment ? 'Replace file' : 'Attach file'}</Button>}
                   {view === 'mine' && c.canEdit && <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(c)}>Edit</Button>}
-                </Td>
+                </div></Td>
               </tr>
             ))}
           </tbody>
@@ -223,6 +253,7 @@ function Certifications({ view }: { view: 'mine' | 'team' | 'review' }) {
       )}
       {editing && <CertDialog cert={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
       {reviewing && <ReviewDialog cert={reviewing} onClose={() => setReviewing(null)} />}
+      {attaching && <AttachDialog cert={attaching} onClose={() => setAttaching(null)} />}
     </Card>
   );
 }

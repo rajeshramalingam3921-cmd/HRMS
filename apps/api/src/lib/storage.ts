@@ -1,0 +1,72 @@
+/**
+ * File storage. Uploaded bytes are type-checked from their content (never from the name or the
+ * declared type), encrypted with the data key, and written under a random name to a directory
+ * outside the web root. Metadata lives in stored_files. Nothing is ever served from the disk
+ * path directly: downloads go through an authorised, audited route.
+ */
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import type { Kysely } from 'kysely';
+import type { Database } from '../db/types.js';
+import type { Encryptor } from './crypto.js';
+import { AppError } from './errors.js';
+
+export interface FileStorage {
+  put(key: string, data: Buffer): Promise<void>;
+  get(key: string): Promise<Buffer>;
+}
+
+export class LocalFileStorage implements FileStorage {
+  private readonly root: string;
+  constructor(dir: string) { this.root = resolve(dir); }
+  private path(key: string) {
+    if (!/^[a-f0-9]{48}$/.test(key)) throw new Error('Invalid storage key');
+    return join(this.root, key.slice(0, 2), key);
+  }
+  async put(key: string, data: Buffer) {
+    const p = this.path(key);
+    await mkdir(join(this.root, key.slice(0, 2)), { recursive: true, mode: 0o700 });
+    await writeFile(p, data, { flag: 'wx', mode: 0o600 });
+  }
+  async get(key: string) { return readFile(this.path(key)); }
+}
+
+export const ALLOWED_TYPES = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg' } as const;
+export type AllowedType = keyof typeof ALLOWED_TYPES;
+
+/** Identifies PDF, PNG and JPEG by their leading bytes. Anything else is refused. */
+export function sniffType(buf: Buffer): AllowedType | null {
+  if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'application/pdf';
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  return null;
+}
+
+/** A display name safe for headers and file systems, with the extension matching the real type. */
+export function safeFileName(name: string | undefined, type: AllowedType): string {
+  const base = (name ?? '').split(/[\\/]/).pop() ?? '';
+  const stem = base.replace(/\.[A-Za-z0-9]{1,5}$/, '').replace(/[^\p{L}\p{N} ._()-]/gu, '_').replace(/\s+/g, ' ').trim().slice(0, 100) || 'document';
+  return `${stem}.${ALLOWED_TYPES[type]}`;
+}
+
+export async function storeUpload(db: Kysely<Database>, storage: FileStorage, enc: Encryptor,
+  f: { companyId: string; userId: string; name: string | undefined; data: unknown }) {
+  if (!Buffer.isBuffer(f.data) || f.data.length === 0) throw new AppError(400, 'NO_FILE', 'Choose a file to upload.');
+  const type = sniffType(f.data);
+  if (!type) throw new AppError(415, 'UNSUPPORTED_FILE', 'Only PDF, PNG and JPEG files can be uploaded.');
+  const key = randomBytes(24).toString('hex');
+  await storage.put(key, enc.encryptBytes(f.data));
+  const row = await db.insertInto('stored_files').values({
+    company_id: f.companyId, storage_key: key, original_name: safeFileName(f.name, type), content_type: type, size_bytes: f.data.length,
+    sha256: createHash('sha256').update(f.data).digest('hex'), uploaded_by: f.userId,
+  }).returning(['id', 'original_name', 'content_type', 'size_bytes']).executeTakeFirstOrThrow();
+  return row;
+}
+
+export async function loadFile(db: Kysely<Database>, storage: FileStorage, enc: Encryptor, companyId: string, fileId: string) {
+  const f = await db.selectFrom('stored_files').selectAll().where('company_id', '=', companyId).where('id', '=', fileId).executeTakeFirstOrThrow();
+  const data = enc.decryptBytes(await storage.get(f.storage_key));
+  if (createHash('sha256').update(data).digest('hex') !== f.sha256) throw new AppError(500, 'FILE_INTEGRITY', 'The stored file failed its integrity check.');
+  return { name: f.original_name, type: f.content_type, data };
+}

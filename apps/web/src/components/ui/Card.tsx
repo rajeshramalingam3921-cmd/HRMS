@@ -7,8 +7,8 @@ export function Card({ className, children }: { className?: string; children: Re
 
 export function CardHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-3.5">
-      <div className="min-w-0">
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-3.5">
+      <div className="min-w-0 flex-1 basis-56">
         <h2 className="text-[15px] font-semibold tracking-tight text-ink">{title}</h2>
         {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
       </div>

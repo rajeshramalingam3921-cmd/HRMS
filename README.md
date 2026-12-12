@@ -32,6 +32,7 @@ exits, performance, learning, helpdesk, policies, reports and an optional policy
 | Onboarding & exits | Checklist templates with HR/IT/manager/employee tasks and due offsets; onboarding on hire; offboarding sets the notice period, and the exit completes only after every task is done and the exit date has passed; optional access revocation |
 | Performance | Review cycles; goals; self-review → manager review → employee acknowledgement, with the manager's assessment hidden until completed |
 | Learning | Course catalog (mandatory flags, recertification periods); self-enrollment and assignment by managers within their scope or by HR; completion recorded by the employee or a manager and confirmed by someone else; certifications verified by HR (never by their owner) with expiry tracking; skills catalog with self-assessed levels and a team skills matrix |
+| Documents | Per-employee document records (identity, education, contracts, tax proofs and more) and certificate files on certifications. PDF, PNG or JPEG only, checked by content not name; encrypted at rest (AES-256-GCM) with a SHA-256 checksum verified on every download; size-limited; downloads are audited and served as attachments with `no-store`. Employees see and upload their own; viewing others needs `employee.sensitive.read` within scope; archiving needs a reason and `employee.sensitive.update`; documents are never deleted (database guard) |
 | Helpdesk | HR tickets with priority-based resolution targets, assignment to helpdesk staff, internal notes hidden from the requester |
 | Announcements & policies | Company or department announcements (in-app only); versioned policy library with per-version acknowledgement; published versions are append-only |
 | Reports | Seven CSV reports (headcount, leave balances, attendance, payroll summary, recruitment pipeline, training status, helpdesk SLA). Each needs `report.export` plus the module's read permission, follows the caller's data scope, includes personal fields only with `employee.sensitive.read`, escapes spreadsheet formulas and is audited |
@@ -100,7 +101,9 @@ See [`apps/api/.env.example`](apps/api/.env.example). No secrets are committed; 
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` | `5` / `15` | Account lockout policy |
 | `ALLOW_DEMO_SEED` | `false` | Must be `true` to run the demo seed (never in production) |
 | `DEMO_PASSWORD` | — | Optional password for demo users |
-| `DATA_ENCRYPTION_KEY` | — (required) | 32 random bytes, base64. Encrypts MFA seeds and bank account numbers at rest |
+| `DATA_ENCRYPTION_KEY` | — (required) | 32 random bytes, base64. Encrypts MFA seeds, bank account numbers and uploaded files at rest. Rotating it makes existing files unreadable |
+| `FILE_STORAGE_DIR` | `./var/uploads` | Directory for encrypted uploaded files. Use a persistent, backed-up volume; it is not in the database backup |
+| `MAX_UPLOAD_MB` | `10` | Largest accepted upload, 1–50 MB |
 | `APP_BASE_URL` | `http://localhost:5173` | Public URL of the web app, used in invite and reset links |
 | `ANTHROPIC_API_KEY` | — (optional) | Enables the policy assistant. Leave unset to keep it off. Store it in a secret manager |
 | `AI_ASSISTANT_MODEL` | `claude-opus-5-5` | Model used by the policy assistant |

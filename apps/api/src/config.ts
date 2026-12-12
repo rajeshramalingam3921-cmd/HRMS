@@ -21,6 +21,9 @@ const envSchema = z.object({
   /** Optional. Enables the policy assistant. Keep it in a secret manager; never commit it. */
   ANTHROPIC_API_KEY: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
   AI_ASSISTANT_MODEL: z.string().min(1).default('claude-opus-5-5'),
+  /** Directory for uploaded files (encrypted at rest). Keep it outside any web root and back it up with the database. */
+  FILE_STORAGE_DIR: z.string().min(1).default('./var/uploads'),
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(50).default(10),
   ALLOW_DEMO_SEED: z
     .enum(['true', 'false'])
     .default('false')
